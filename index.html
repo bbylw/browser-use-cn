@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Browser Use — AI 浏览器自动化 Python 库</title>
+  <title>Browser Use — 开源浏览器 Agent</title>
+  <meta name="description" content="Browser Use 是开源的浏览器 Agent。模型在持久 REPL 中通过 CDP 驱动真实浏览器，可连接任意 LLM，本地或 Browser Use Cloud 运行。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet" />
   <style>
@@ -19,6 +20,7 @@
     body { background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 14px; line-height: 1.7; overflow-x: hidden; }
     #bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.3; }
     .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+    a { color: inherit; }
 
     /* Nav */
     nav { position: sticky; top: 0; z-index: 100; background: rgba(13,13,13,0.93); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
@@ -32,11 +34,11 @@
     .nav-links .btn-gh:hover { background: var(--surface); }
 
     /* Hero */
-    .hero { padding: 96px 0 80px; text-align: center; border-top: none; }
+    .hero { padding: 96px 0 80px; text-align: center; }
     .hero-badge { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 3px 10px; margin-bottom: 28px; letter-spacing: 0.08em; text-transform: uppercase; }
     .hero h1 { font-size: clamp(30px, 5vw, 56px); font-weight: 300; color: var(--text); letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 18px; }
     .hero h1 em { font-style: normal; color: var(--muted); }
-    .hero-desc { font-size: 15px; color: var(--muted); max-width: 540px; margin: 0 auto 36px; line-height: 1.8; font-weight: 300; }
+    .hero-desc { font-size: 15px; color: var(--muted); max-width: 620px; margin: 0 auto 36px; line-height: 1.8; font-weight: 300; }
     .hero-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
     .btn { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 9px 20px; border-radius: 4px; text-decoration: none; transition: all 0.15s; cursor: pointer; border: 1px solid; letter-spacing: 0.03em; }
     .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
@@ -53,18 +55,19 @@
     .sec-label { font-size: 11px; color: var(--dim); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 12px; }
     .sec-label::before { content: '// '; }
     .sec-title { font-size: clamp(22px, 3vw, 32px); font-weight: 300; color: var(--text); margin-bottom: 12px; }
-    .sec-desc { font-size: 14px; color: var(--muted); max-width: 580px; line-height: 1.8; margin-bottom: 40px; }
+    .sec-desc { font-size: 14px; color: var(--muted); max-width: 640px; line-height: 1.8; margin-bottom: 40px; }
 
     /* Grids */
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); }
-
-    /* Cards */
+    .grid-3 .vibe-card { background: var(--surface); }
     .vibe-card { background: var(--surface); padding: 24px; }
     .vibe-card-b { background: var(--surface); padding: 24px; border: 1px solid var(--border); border-radius: 4px; }
     .card-num { font-size: 11px; color: var(--dim); margin-bottom: 12px; }
     .card-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 8px; }
     .card-desc { font-size: 12px; color: var(--muted); line-height: 1.7; }
+    .card-desc a, .vibe-card a { color: var(--code); text-decoration: none; }
+    .card-desc a:hover, .vibe-card a:hover { text-decoration: underline; }
     .tag { font-size: 11px; color: var(--dim); border: 1px solid var(--border); border-radius: 3px; padding: 2px 8px; display: inline-block; margin: 3px 3px 0 0; }
 
     /* Code */
@@ -78,14 +81,14 @@
     .kw { color: #7dd3fc; } .fn { color: var(--code); } .str { color: #86efac; } .cm { color: var(--dim); } .num { color: #fdba74; }
     .ic { background: var(--surface2); color: var(--code); font-size: 11px; padding: 1px 6px; border-radius: 3px; font-family: var(--mono); border: 1px solid var(--border); }
 
-    /* Steps */
-    .steps { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
-    .step { display: flex; gap: 20px; padding: 22px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
-    .step:last-child { border-bottom: none; }
-    .step-num { flex-shrink: 0; width: 26px; height: 26px; border: 1px solid var(--border2); border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .step-content { flex: 1; }
-    .step-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 5px; }
-    .step-desc { font-size: 12px; color: var(--muted); line-height: 1.7; }
+    /* Tables */
+    .param-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .param-table th { text-align: left; padding: 9px 14px; color: var(--dim); font-weight: 400; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; }
+    .param-table td { padding: 11px 14px; color: var(--muted); border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.6; }
+    .param-table td:first-child { color: var(--text); font-weight: 500; white-space: nowrap; }
+    .param-table td:nth-child(2) { color: var(--code); font-size: 11px; }
+    .param-table tr:last-child td { border-bottom: none; }
+    .param-table tr:hover td { background: rgba(255,255,255,0.02); }
 
     /* Tabs */
     .tabs { display: flex; border-bottom: 1px solid var(--border); gap: 0; overflow-x: auto; }
@@ -95,21 +98,30 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
-    /* Param table */
-    .param-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .param-table th { text-align: left; padding: 9px 14px; color: var(--dim); font-weight: 400; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; }
-    .param-table td { padding: 11px 14px; color: var(--muted); border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.6; }
-    .param-table td:first-child { color: var(--text); font-weight: 500; white-space: nowrap; }
-    .param-table td:nth-child(2) { color: var(--code); font-size: 11px; white-space: nowrap; }
-    .param-table tr:hover td { background: rgba(255,255,255,0.02); }
+    /* Steps */
+    .steps { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin-bottom: 20px; }
+    .step { display: flex; gap: 20px; padding: 22px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .step:last-child { border-bottom: none; }
+    .step-num { flex-shrink: 0; width: 26px; height: 26px; border: 1px solid var(--border2); border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .step-content { flex: 1; }
+    .step-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 5px; }
+    .step-desc { font-size: 12px; color: var(--muted); line-height: 1.7; }
 
-    /* CLI table */
-    .cli-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .cli-table th { text-align: left; padding: 8px 14px; color: var(--dim); font-weight: 400; border-bottom: 1px solid var(--border); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
-    .cli-table td { padding: 9px 14px; border-bottom: 1px solid var(--border); }
-    .cli-table td:first-child { color: var(--code); font-size: 11px; }
-    .cli-table td:last-child { color: var(--muted); }
-    .cli-table tr:hover td { background: rgba(255,255,255,0.02); }
+    /* Lists */
+    .check-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .check-list li { font-size: 12px; color: var(--muted); padding-left: 16px; position: relative; line-height: 1.7; }
+    .check-list li::before { content: '·'; position: absolute; left: 4px; color: var(--dim); font-size: 18px; line-height: 1.1; }
+
+    /* FAQ */
+    details { border: 1px solid var(--border); border-radius: 4px; background: var(--surface); margin-bottom: 1px; }
+    summary { cursor: pointer; padding: 16px 20px; font-size: 13px; color: var(--text); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: '+'; color: var(--dim); }
+    details[open] summary::after { content: '−'; }
+    .faq-body { padding: 0 20px 18px; font-size: 12px; color: var(--muted); line-height: 1.8; }
+    .faq-body ul { margin: 8px 0 8px 18px; }
+    .faq-body li { margin-bottom: 4px; }
+    .faq-body a { color: var(--code); text-decoration: none; }
 
     /* CTA */
     .cta-box { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 56px 40px; text-align: center; position: relative; overflow: hidden; }
@@ -124,20 +136,16 @@
     .footer-links a { font-size: 12px; color: var(--dim); text-decoration: none; }
     .footer-links a:hover { color: var(--muted); }
 
-    /* Check list */
-    .check-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
-    .check-list li { font-size: 12px; color: var(--muted); padding-left: 16px; position: relative; }
-    .check-list li::before { content: '→'; position: absolute; left: 0; color: var(--dim); }
-
     .sub-title { font-size: 13px; font-weight: 500; color: var(--text); margin: 28px 0 12px; }
     .sub-title::before { content: '## '; color: var(--dim); }
+    .note { font-size: 11px; color: var(--dim); line-height: 1.7; margin-top: 10px; }
+    .note a { color: var(--muted); }
 
-    svg.icon { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-
-    @media (max-width: 640px) {
+    @media (max-width: 720px) {
       .nav-links a:not(.btn-gh) { display: none; }
       .hero-stats { gap: 20px; }
       .cta-box { padding: 36px 20px; }
+      .step { padding: 18px 16px; gap: 14px; }
     }
   </style>
 </head>
@@ -150,11 +158,12 @@
     <a href="#" class="nav-logo">~/browser-use<span> $</span></a>
     <div class="nav-links">
       <a href="#quickstart">$ install</a>
+      <a href="#paths">方式</a>
       <a href="#models">模型</a>
       <a href="#cli">CLI</a>
-      <a href="#agent-config">Agent 配置</a>
-      <a href="#browser-config">浏览器配置</a>
-      <a href="https://github.com/browser-use/browser-use" target="_blank" class="btn-gh btn">★ GitHub</a>
+      <a href="#capabilities">Agent 能力</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/browser-use/browser-use" target="_blank" rel="noopener" class="btn-gh btn">GitHub</a>
     </div>
   </div>
 </nav>
@@ -162,23 +171,46 @@
 <!-- HERO -->
 <section class="hero" style="border-top:none; padding-top:96px;">
   <div class="container" style="position:relative;">
-    <svg style="position:absolute;top:-40px;left:50%;transform:translateX(-50%);opacity:0.04;pointer-events:none;" width="600" height="200" viewBox="0 0 600 200">
-      <defs><pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0L0 0 0 40" fill="none" stroke="#888" stroke-width="0.5"/></pattern></defs>
-      <rect width="600" height="200" fill="url(#g)"/>
-    </svg>
-    <div class="hero-badge">// open-source Python library</div>
-    <h1>连接任意 LLM<br><em>自动化浏览器操作</em></h1>
-    <p class="hero-desc">Browser Use 是一个 Python 库，用于 AI 浏览器自动化。可连接任意 LLM，在本地或自托管环境中运行，支持复杂多步骤浏览器任务。</p>
+    <div class="hero-badge">// open-source browser agent</div>
+    <h1>像人一样<br><em>浏览网页</em></h1>
+    <p class="hero-desc">Browser Use 是开源的浏览器 Agent。给它一个任务，模型就在真实浏览器里用 Python 完成：持久 REPL、browser-harness 和原始 CDP。可连接任意 LLM，本地或 Browser Use Cloud。</p>
     <div class="hero-actions">
-      <a href="#quickstart" class="btn btn-primary">$ pip install browser-use</a>
-      <a href="https://github.com/browser-use/browser-use" target="_blank" class="btn btn-outline">GitHub ↗</a>
-      <a href="https://docs.browser-use.com" target="_blank" class="btn btn-outline">文档 ↗</a>
+      <a href="#quickstart" class="btn btn-primary">$ uv add 'browser-use==1.0.12'</a>
+      <a href="https://github.com/browser-use/browser-use" target="_blank" rel="noopener" class="btn btn-outline">GitHub</a>
+      <a href="https://docs.browser-use.com" target="_blank" rel="noopener" class="btn btn-outline">文档</a>
     </div>
     <div class="hero-stats">
-      <div class="stat-item"><div class="stat-num">79k+</div><div class="stat-label">GitHub Stars</div></div>
+      <div class="stat-item"><div class="stat-num">90.5%</div><div class="stat-label">Stealth Bench V2 通过率</div></div>
+      <div class="stat-item"><div class="stat-num">#1</div><div class="stat-label">7 家云端浏览器</div></div>
       <div class="stat-item"><div class="stat-num">MIT</div><div class="stat-label">开源协议</div></div>
       <div class="stat-item"><div class="stat-num">3.11+</div><div class="stat-label">Python 版本</div></div>
-      <div class="stat-item"><div class="stat-num">9+</div><div class="stat-label">支持 LLM 提供商</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PATHS -->
+<section id="paths">
+  <div class="container">
+    <div class="sec-label">which browser use</div>
+    <h2 class="sec-title">我需要哪种 Browser Use？</h2>
+    <p class="sec-desc">三种方式都驱动云端浏览器；CLI 和 Python 库也可以驱动本地浏览器。完全托管的 API 还会替你运行 Agent。</p>
+
+    <div class="grid-3">
+      <div class="vibe-card">
+        <div class="card-num">// path 1</div>
+        <div class="card-title">完全托管的 Cloud</div>
+        <div class="card-desc">通过 API 发送任务，让 Browser Use 运行 Agent、浏览器和基础设施。新注册的 Google、GitHub 或 Microsoft 用户可获得 $1 云端额度。<br><br><a href="https://docs.browser-use.com/cloud/agent/quickstart" target="_blank" rel="noopener">Cloud Agent 快速开始</a></div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-num">// path 2</div>
+        <div class="card-title">CLI</div>
+        <div class="card-desc">让现有 Agent（Claude Code、Codex、Hermes、OpenClaw、Pi、Cursor 等）获得浏览器访问能力。可以交互式使用，也可以放进脚本。<br><br><a href="#cli">安装 CLI</a></div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-num">// path 3</div>
+        <div class="card-title">Python 库</div>
+        <div class="card-desc">在你自己的应用中运行开源 Agent，支持自定义工具、结构化输出和自选模型。可连接本地或云端浏览器。<br><br><a href="#quickstart">开始使用</a></div>
+      </div>
     </div>
   </div>
 </section>
@@ -188,115 +220,80 @@
   <div class="container">
     <div class="sec-label">quickstart</div>
     <h2 class="sec-title">快速开始</h2>
-    <p class="sec-desc">四步启动你的第一个 AI 浏览器 Agent，新用户可获得 5 次免费任务。</p>
+    <p class="sec-desc">选择一条路径开始。Python 库需要 Python 3.11 或更高版本。</p>
 
-    <div class="grid-2">
-      <div class="steps">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">安装 Browser-Use</div>
-            <div class="step-desc">使用 uv 创建虚拟环境（需要 Python ≥ 3.11），安装库并下载 Chromium。</div>
-            <div class="code-wrap" style="margin-top:10px;">
-              <pre><code><span class="fn">pip</span> install uv
-<span class="fn">uv</span> venv --python <span class="num">3.12</span>
-<span class="cm"># macOS/Linux</span>
-source .venv/bin/activate
-<span class="cm"># Windows</span>
-.venv\Scripts\activate
+    <div class="tabs" id="qs-tabs">
+      <button class="tab-btn active" data-tab="cloud">Path 1 · Cloud</button>
+      <button class="tab-btn" data-tab="cli">Path 2 · CLI</button>
+      <button class="tab-btn" data-tab="python">Path 3 · Python 库</button>
+    </div>
+    <div class="code-wrap" style="border-top:none;border-radius:0 0 4px 4px;">
 
-<span class="fn">uv</span> pip install browser-use
-<span class="fn">uvx</span> browser-use install   <span class="cm"># 安装 Chromium</span></code></pre>
-            </div>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">配置 LLM 密钥</div>
-            <div class="step-desc">推荐使用 ChatBrowserUse，新用户可在 cloud.browser-use.com/new-api-key 获取 5 次免费任务。</div>
-            <div class="code-wrap" style="margin-top:10px;">
-              <pre><code><span class="cm"># .env</span>
-BROWSER_USE_API_KEY=<span class="str">your-key</span>   <span class="cm"># 推荐</span>
-<span class="cm"># GOOGLE_API_KEY=your-key</span>
-<span class="cm"># OPENAI_API_KEY=your-key</span>
-<span class="cm"># ANTHROPIC_API_KEY=your-key</span></code></pre>
-            </div>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">运行第一个 Agent</div>
-            <div class="step-desc">创建 Agent，用自然语言描述任务，等待 Agent 自动完成。</div>
-            <div class="code-wrap" style="margin-top:10px;">
-              <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatBrowserUse
-<span class="kw">from</span> dotenv <span class="kw">import</span> load_dotenv
-<span class="kw">import</span> asyncio
+      <div class="tab-panel active" id="qs-tabs-cloud">
+        <div style="padding:24px;">
+          <div class="step-title" style="margin-bottom:10px;">完全托管的 Agent 与浏览器</div>
+          <div class="card-desc" style="margin-bottom:16px;">使用托管 Agent、隐身浏览器，以及用于配置文件、录制和数据策略的基础设施来扩展浏览器自动化。</div>
+          <ul class="check-list" style="margin-bottom:18px;">
+            <li>在 <a href="https://cloud.browser-use.com/new-api-key" target="_blank" rel="noopener" style="color:var(--code);">cloud.browser-use.com/new-api-key</a> 创建 API 密钥</li>
+            <li>通过 API 提交任务并获取结果</li>
+            <li>新注册的 Google、GitHub 或 Microsoft 用户可获得 $1 云端额度</li>
+          </ul>
+          <div class="code-wrap" style="margin:0;">
+            <pre><code><span class="cm"># 配置密钥</span>
+BROWSER_USE_API_KEY=<span class="str">bu_...</span>
 
-<span class="fn">load_dotenv</span>()
-
-<span class="kw">async def</span> <span class="fn">main</span>():
-    llm = <span class="fn">ChatBrowserUse</span>()
-    agent = <span class="fn">Agent</span>(
-        task=<span class="str">"Find the number 1 post on Show HN"</span>,
-        llm=llm
-    )
-    <span class="kw">await</span> agent.<span class="fn">run</span>()
-
-asyncio.<span class="fn">run</span>(<span class="fn">main</span>())</code></pre>
-            </div>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">04</div>
-          <div class="step-content">
-            <div class="step-title">生产环境部署</div>
-            <div class="step-desc">使用 <span class="ic">@sandbox</span> 装饰器，处理 Agent、浏览器、持久化、认证与 Cookie。</div>
-            <div class="code-wrap" style="margin-top:10px;">
-              <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Browser, sandbox, ChatBrowserUse
-<span class="kw">from</span> browser_use.agent.service <span class="kw">import</span> Agent
-
-<span class="kw">@sandbox</span>(cloud_profile_id=<span class="str">'your-profile-id'</span>)
-<span class="kw">async def</span> <span class="fn">production_task</span>(browser: Browser):
-    agent = <span class="fn">Agent</span>(
-        task=<span class="str">"Your authenticated task"</span>,
-        browser=browser,
-        llm=<span class="fn">ChatBrowserUse</span>(),
-    )
-    <span class="kw">await</span> agent.<span class="fn">run</span>()
-
-asyncio.<span class="fn">run</span>(<span class="fn">production_task</span>())</code></pre>
-            </div>
+<span class="cm"># 完整 API 说明</span>
+<span class="fn">open</span> https://docs.browser-use.com/cloud/agent/quickstart</code></pre>
           </div>
         </div>
       </div>
 
-      <div>
-        <div class="vibe-card-b" style="margin-bottom:20px;">
-          <div class="card-num">// features</div>
-          <ul class="check-list" style="margin-top:0;">
-            <li>连接任意 LLM（OpenAI、Anthropic、Gemini、Ollama 等）</li>
-            <li>本地运行或自托管，完全掌控</li>
-            <li>MIT 开源，完全可定制</li>
-            <li>支持复杂多步骤浏览器任务</li>
-            <li>支持视觉模式（截图分析）</li>
-            <li>支持结构化输出（Pydantic）</li>
-            <li>生成操作过程 GIF</li>
-            <li>视频录制与网络追踪调试</li>
-          </ul>
-        </div>
-
-        <div class="vibe-card-b">
-          <div class="card-num">// coding agent quickstart</div>
-          <div class="card-desc" style="margin-bottom:14px;">将以下内容粘贴到 Claude Code、Cursor 或 Copilot 中，获取完整 SDK 参考（约 9k tokens）：</div>
-          <div class="code-wrap" style="margin:0;">
-            <pre><code><span class="cm"># 1. 复制全部内容</span>
-<span class="cm"># docs.browser-use.com/open-source/coding-agent-quickstart</span>
-<span class="cm"># 2. 粘贴到你的项目中</span>
-<span class="cm"># 3. 提示编码 Agent：</span>
-<span class="str">"Help me get started with Browser Use"</span></code></pre>
+      <div class="tab-panel" id="qs-tabs-cli">
+        <div style="padding:24px;">
+          <div class="step-title" style="margin-bottom:10px;">把这段提示词粘贴到你的 Agent 中</div>
+          <div class="code-wrap" style="margin-top:0;">
+            <pre><code>Install browser-use with `uv tool install browser-use==1.0.12`, run `browser-use skill install` to register the skill, and connect it to my browser. If setup or connection fails, run `browser-use --doctor` and follow its output and the error message.</code></pre>
           </div>
+          <div class="sub-title" style="margin-top:24px;">手动安装</div>
+          <div class="code-wrap">
+            <pre><code><span class="fn">uv</span> tool install browser-use==<span class="num">1.0.12</span>
+<span class="fn">browser-use</span> skill install
+<span class="fn">browser-use</span> --doctor
+
+<span class="cm"># 改用 MCP 而不是 shell</span>
+<span class="fn">browser-use</span> --mcp       <span class="cm"># 单个 browser_exec 工具</span>
+<span class="fn">browser-use</span> --cli-mcp   <span class="cm"># 同一个服务器</span></code></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="qs-tabs-python">
+        <div style="padding:24px;">
+          <div class="sub-title" style="margin-top:0;">安装并登录</div>
+          <div class="code-wrap" style="margin-top:0;">
+            <pre><code><span class="fn">uv</span> init --python <span class="num">3.12</span> my-agent &amp;&amp; <span class="kw">cd</span> my-agent
+<span class="fn">uv</span> add <span class="str">'browser-use==1.0.12'</span>
+<span class="fn">uv</span> run browser-use login    <span class="cm"># 登录一次，密钥会被保存</span></code></pre>
+          </div>
+          <div class="sub-title">运行第一个 Agent</div>
+          <div class="code-wrap">
+            <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent
+
+result = <span class="fn">Agent</span>(<span class="str">'查找 browser-use 仓库的 Star 数量'</span>).<span class="fn">run_sync</span>()
+<span class="fn">print</span>(result.<span class="fn">final_result</span>())</code></pre>
+          </div>
+          <div class="sub-title">本地浏览器 + 自己的模型</div>
+          <div class="code-wrap">
+            <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent, Browser, ChatOpenAI
+
+agent = <span class="fn">Agent</span>(
+    <span class="str">'查找 browser-use 仓库的 Star 数量'</span>,
+    llm=<span class="fn">ChatOpenAI</span>(<span class="str">'gpt-6-luna'</span>),        <span class="cm"># OPENAI_API_KEY</span>
+    browser=<span class="fn">Browser</span>(<span class="str">'chromium'</span>),         <span class="cm"># 全新的本地 Chrome</span>
+)
+<span class="fn">print</span>(agent.<span class="fn">run_sync</span>().<span class="fn">final_result</span>())</code></pre>
+          </div>
+          <div class="note">默认模型为 Browser Use 网关上的 bu-4.0，默认浏览器为 Browser Use Cloud 浏览器。请精确锁定版本（==，不要用 &gt;=）。</div>
         </div>
       </div>
     </div>
@@ -306,140 +303,126 @@ asyncio.<span class="fn">run</span>(<span class="fn">production_task</span>())</
 <!-- MODELS -->
 <section id="models">
   <div class="container">
-    <div class="sec-label">supported models</div>
-    <h2 class="sec-title">支持的 LLM 模型</h2>
-    <p class="sec-desc">Browser Use 支持所有主流 LLM 提供商，推荐使用 ChatBrowserUse 获得最佳性能。</p>
+    <div class="sec-label">models</div>
+    <h2 class="sec-title">模型</h2>
+    <p class="sec-desc">默认使用 Browser Use 网关上的 bu-4.0。也可以使用 Anthropic、Google、任意 Pydantic AI 模型字符串，或本地 Ollama。</p>
 
-    <div class="tabs" id="model-tabs">
-      <button class="tab-btn active" onclick="switchTab('model-tabs','bu')">ChatBrowserUse</button>
-      <button class="tab-btn" onclick="switchTab('model-tabs','google')">Google Gemini</button>
-      <button class="tab-btn" onclick="switchTab('model-tabs','openai')">OpenAI</button>
-      <button class="tab-btn" onclick="switchTab('model-tabs','anthropic')">Anthropic</button>
-      <button class="tab-btn" onclick="switchTab('model-tabs','azure')">Azure OpenAI</button>
-      <button class="tab-btn" onclick="switchTab('model-tabs','bedrock')">AWS Bedrock</button>
-      <button class="tab-btn" onclick="switchTab('model-tabs','groq')">Groq</button>
-      <button class="tab-btn" onclick="switchTab('model-tabs','ollama')">Ollama（本地）</button>
-      <button class="tab-btn" onclick="switchTab('model-tabs','qwen')">Qwen（阿里云）</button>
+    <div class="code-wrap" style="margin-bottom:24px; overflow-x:auto;">
+      <table class="param-table">
+        <thead><tr><th>模型</th><th>定位</th></tr></thead>
+        <tbody>
+          <tr><td>bu-4.0</td><td>默认模型</td></tr>
+          <tr><td>bu-4.0-mini</td><td>简单任务的高性价比选择</td></tr>
+          <tr><td>bu-4.0-pro</td><td>能力最强</td></tr>
+          <tr><td>bu-fast</td><td>gpt-6-luna，中等推理</td></tr>
+          <tr><td>bu-ultrafast</td><td>同一模型，低推理 + 优先层，速度最快</td></tr>
+          <tr><td>bu-smart</td><td>更大的模型</td></tr>
+        </tbody>
+      </table>
     </div>
-    <div class="code-wrap" style="border-top:none;border-radius:0 0 4px 4px;">
 
-      <div class="tab-panel active" id="model-tabs-bu">
-        <pre><code><span class="cm"># 推荐：针对浏览器自动化优化，精度最高、速度快 3-5 倍</span>
-<span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatBrowserUse
+    <div class="code-wrap">
+      <div class="code-hdr"><span>其他模型</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+      <pre><code><span class="cm"># Anthropic / Google：内置</span>
+<span class="kw">from</span> browser_use <span class="kw">import</span> ChatAnthropic, ChatGoogle
 
-<span class="cm"># 默认模型 bu-latest</span>
-llm = <span class="fn">ChatBrowserUse</span>()
+llm = <span class="fn">ChatAnthropic</span>()
+llm = <span class="fn">ChatGoogle</span>()
 
-<span class="cm"># 高级模型 bu-2-0（能力更强）</span>
-llm = <span class="fn">ChatBrowserUse</span>(model=<span class="str">'bu-2-0'</span>)
+<span class="cm"># 任意 Pydantic AI 模型字符串</span>
+llm = <span class="str">'groq:llama-3.3-70b-versatile'</span>   <span class="cm"># pip install 'pydantic-ai-slim[groq]'</span>
 
-agent = <span class="fn">Agent</span>(task=<span class="str">"..."</span>, llm=llm)
-
-<span class="cm"># 所需环境变量：BROWSER_USE_API_KEY
-# 可用模型：bu-latest / bu-1-0（默认）| bu-2-0（高级）
-
-# bu-1-0 定价：输入 $0.20 / 缓存 $0.02 / 输出 $2.00（每 1M tokens）
-# bu-2-0 定价：输入 $0.60 / 缓存 $0.06 / 输出 $3.50（每 1M tokens）</span></code></pre>
-      </div>
-
-      <div class="tab-panel" id="model-tabs-google">
-        <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatGoogle
-<span class="kw">from</span> dotenv <span class="kw">import</span> load_dotenv
-
-<span class="fn">load_dotenv</span>()  <span class="cm"># 读取 GOOGLE_API_KEY</span>
-
-llm = <span class="fn">ChatGoogle</span>(model=<span class="str">'gemini-flash-latest'</span>)
-agent = <span class="fn">Agent</span>(task=<span class="str">"Your task here"</span>, llm=llm)
-
-<span class="cm"># 所需环境变量：GOOGLE_API_KEY
-# 注意：GEMINI_API_KEY 已于 2025-05 弃用</span></code></pre>
-      </div>
-
-      <div class="tab-panel" id="model-tabs-openai">
-        <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatOpenAI
-
-<span class="cm"># 推荐使用 O3 模型以获得最佳精度</span>
-llm = <span class="fn">ChatOpenAI</span>(model=<span class="str">"o3"</span>)
-agent = <span class="fn">Agent</span>(task=<span class="str">"..."</span>, llm=llm)
-
-<span class="cm"># 所需环境变量：OPENAI_API_KEY</span></code></pre>
-      </div>
-
-      <div class="tab-panel" id="model-tabs-anthropic">
-        <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatAnthropic
-
-llm = <span class="fn">ChatAnthropic</span>(model=<span class="str">"claude-sonnet-4-0"</span>)
-agent = <span class="fn">Agent</span>(task=<span class="str">"..."</span>, llm=llm)
-
-<span class="cm"># 所需环境变量：ANTHROPIC_API_KEY</span></code></pre>
-      </div>
-
-      <div class="tab-panel" id="model-tabs-azure">
-        <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatAzureOpenAI
-
-llm = <span class="fn">ChatAzureOpenAI</span>(model=<span class="str">"o4-mini"</span>)
-agent = <span class="fn">Agent</span>(task=<span class="str">"..."</span>, llm=llm)
-
-<span class="cm"># 所需环境变量：
-# AZURE_OPENAI_ENDPOINT=https://your-endpoint.openai.azure.com/
-# AZURE_OPENAI_API_KEY=your-key
-
-# GPT-5.1 Codex 模型（自动使用 Responses API）：</span>
-llm = <span class="fn">ChatAzureOpenAI</span>(
-    model=<span class="str">"gpt-5.1-codex-mini"</span>,
-    api_version=<span class="str">"2025-03-01-preview"</span>,
+<span class="cm"># 本地 Ollama</span>
+llm = <span class="fn">ChatOpenAI</span>(
+    model,
+    base_url=<span class="str">'http://localhost:11434/v1'</span>,
+    api_key=<span class="str">'ollama'</span>,
 )</code></pre>
+    </div>
+    <div class="note">模型与价格：<a href="https://docs.browser-use.com/cloud/agent/models" target="_blank" rel="noopener">docs.browser-use.com/cloud/agent/models</a>。基准：<a href="https://github.com/browser-use/benchmark" target="_blank" rel="noopener">github.com/browser-use/benchmark</a>。</div>
+  </div>
+</section>
+
+<!-- CAPABILITIES -->
+<section id="capabilities">
+  <div class="container">
+    <div class="sec-label">agent capabilities</div>
+    <h2 class="sec-title">Agent 能力</h2>
+    <p class="sec-desc">模型、REPL 和 CDP。这就是整个 Agent。以下是 1.0 提供的核心能力。</p>
+
+    <div class="grid-3">
+      <div class="vibe-card">
+        <div class="card-title">类型化结果</div>
+        <div class="card-desc">用 <span class="ic">output_model_schema</span> 传入 Pydantic 模型，读取 <span class="ic">result.structured_output</span>。</div>
       </div>
+      <div class="vibe-card">
+        <div class="card-title">上传与下载</div>
+        <div class="card-desc">在任务中指明 workspace 文件，Agent 用 <span class="ic">upload_file</span> 设置文件输入框；下载文件进入 <span class="ic">agent.workspace/downloads</span>。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">密钥</div>
+        <div class="card-desc">通过 <span class="ic">sensitive_data</span> 传入，模型用 <span class="ic">type_secret(name)</span> 输入，值会在输出、检查点和结果中脱敏。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">域名限制</div>
+        <div class="card-desc"><span class="ic">allowed_domains</span>、<span class="ic">prohibited_domains</span>、<span class="ic">block_ip_addresses</span> 适用于所有浏览器模式。这是护栏，不是沙箱。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">后续任务</div>
+        <div class="card-desc"><span class="ic">agent.add_new_task('...')</span> 后再次运行；配合 <span class="ic">Browser(keep_alive=True)</span> 保留同一页面。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">自定义工具</div>
+        <div class="card-desc">用 <span class="ic">@tools.action('description')</span> 装饰普通函数，然后 <span class="ic">Agent(task, tools=tools)</span>。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">Ultrafast</div>
+        <div class="card-desc"><span class="ic">Agent(task, mode='ultrafast')</span> 基于无障碍树 ID 执行操作，在 bu-fast 和 bu-ultrafast 上为默认。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">高亮</div>
+        <div class="card-desc">Agent 点击或输入的位置显示 1 秒橙色框，由 DevTools 覆盖层绘制，不写入页面，也不出现在 Agent 截图中。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">Judge</div>
+        <div class="card-desc">运行后由同一模型评估结果，提供 <span class="ic">success</span>、<span class="ic">failure_reason</span>、<span class="ic">gotchas</span> 等字段，费用计入 <span class="ic">result.cost_usd</span>。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">遥测</div>
+        <div class="card-desc">匿名使用统计，可用 <span class="ic">ANONYMIZED_TELEMETRY=false</span> 或 <span class="ic">browser-use telemetry disable</span> 关闭。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">网页搜索</div>
+        <div class="card-desc"><span class="ic">Agent(task, web_search=True)</span> 启用 <span class="ic">search()</span>，按搜索次数计费，不能与 allowed_domains 同时使用。</div>
+      </div>
+      <div class="vibe-card">
+        <div class="card-title">Agent 循环</div>
+        <div class="card-desc">模型写入 cell，REPL 在 Chrome (CDP) 上执行，结果返回模型，最后 <span class="ic">finish(result)</span>。</div>
+      </div>
+    </div>
 
-      <div class="tab-panel" id="model-tabs-bedrock">
-        <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent
-<span class="kw">from</span> browser_use.llm <span class="kw">import</span> ChatAWSBedrock
-
-llm = <span class="fn">ChatAWSBedrock</span>(
-    model=<span class="str">"anthropic.claude-3-5-sonnet-20240620-v1:0"</span>,
-    aws_region=<span class="str">"us-east-1"</span>,
+    <div class="grid-2" style="margin-top:24px;">
+      <div class="code-wrap" style="margin:0;">
+        <div class="code-hdr"><span>结构化输出与密钥</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+        <pre><code>agent = <span class="fn">Agent</span>(
+    task,
+    output_model_schema=MyModel,
+    sensitive_data={<span class="str">'password'</span>: <span class="str">'...'</span>},
 )
-agent = <span class="fn">Agent</span>(task=<span class="str">"Your task here"</span>, llm=llm)
-
-<span class="cm"># 所需环境变量：
-# AWS_ACCESS_KEY_ID  AWS_SECRET_ACCESS_KEY  AWS_DEFAULT_REGION</span></code></pre>
+result = agent.<span class="fn">run_sync</span>()
+<span class="fn">print</span>(result.structured_output)</code></pre>
       </div>
+      <div class="code-wrap" style="margin:0;">
+        <div class="code-hdr"><span>自定义工具</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+        <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Tools
 
-      <div class="tab-panel" id="model-tabs-groq">
-        <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatGroq
+tools = <span class="fn">Tools</span>()
 
-llm = <span class="fn">ChatGroq</span>(model=<span class="str">"meta-llama/llama-4-maverick-17b-128e-instruct"</span>)
-agent = <span class="fn">Agent</span>(task=<span class="str">"Your task here"</span>, llm=llm)
+<span class="cm">@tools.action</span>(description=<span class="str">'描述这个工具的作用。'</span>)
+<span class="kw">def</span> <span class="fn">custom_tool</span>(param: str) -&gt; str:
+    <span class="kw">return</span> <span class="str">f'结果: {param}'</span>
 
-<span class="cm"># 所需环境变量：GROQ_API_KEY</span></code></pre>
-      </div>
-
-      <div class="tab-panel" id="model-tabs-ollama">
-        <pre><code><span class="cm"># 1. 安装 Ollama：https://github.com/ollama/ollama</span>
-<span class="cm"># 2. 启动服务</span>
-<span class="fn">ollama</span> serve
-<span class="cm"># 3. 拉取模型</span>
-<span class="fn">ollama</span> pull llama3.1:8b
-
-<span class="cm"># Python 代码：</span>
-<span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatOllama
-
-llm = <span class="fn">ChatOllama</span>(model=<span class="str">"llama3.1:8b"</span>)
-agent = <span class="fn">Agent</span>(task=<span class="str">"..."</span>, llm=llm)</code></pre>
-      </div>
-
-      <div class="tab-panel" id="model-tabs-qwen">
-        <pre><code><span class="cm"># 仅推荐使用 qwen-vl-max</span>
-<span class="kw">from</span> browser_use <span class="kw">import</span> Agent, ChatOpenAI
-<span class="kw">import</span> os
-<span class="kw">from</span> dotenv <span class="kw">import</span> load_dotenv
-
-<span class="fn">load_dotenv</span>()
-api_key = os.<span class="fn">getenv</span>(<span class="str">'ALIBABA_CLOUD'</span>)
-base_url = <span class="str">'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'</span>
-
-llm = <span class="fn">ChatOpenAI</span>(model=<span class="str">'qwen-vl-max'</span>, api_key=api_key, base_url=base_url)
-agent = <span class="fn">Agent</span>(task=<span class="str">"Your task here"</span>, llm=llm, use_vision=<span class="kw">True</span>)</code></pre>
+agent = <span class="fn">Agent</span>(task, tools=tools)</code></pre>
       </div>
     </div>
   </div>
@@ -450,358 +433,137 @@ agent = <span class="fn">Agent</span>(task=<span class="str">"Your task here"</s
   <div class="container">
     <div class="sec-label">cli</div>
     <h2 class="sec-title">Browser Use CLI</h2>
-    <p class="sec-desc">快速、持久的命令行浏览器自动化工具。CLI 使用多会话守护进程架构，浏览器在命令之间保持运行，延迟约 50ms。</p>
-
-    <div class="grid-2" style="margin-bottom:28px;">
-      <div>
-        <div class="sub-title" style="margin-top:0;">安装</div>
-        <div class="code-wrap">
-          <div class="code-hdr"><span>一行安装（推荐）</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
-          <pre><code><span class="cm"># macOS / Linux</span>
-<span class="fn">curl</span> -fsSL https://browser-use.com/cli/install.sh | bash
-
-<span class="cm"># Windows（PowerShell）</span>
-& <span class="str">"C:\Program Files\Git\bin\bash.exe"</span> -c \
-  <span class="str">'curl -fsSL https://browser-use.com/cli/install.sh | bash'</span>
-
-<span class="cm"># 安装技能插件（推荐）</span>
-<span class="fn">npx</span> skills add https://github.com/browser-use/browser-use \
-  --skill browser-use
-
-<span class="cm"># 验证安装</span>
-<span class="fn">browser-use</span> doctor
-<span class="fn">browser-use</span> setup    <span class="cm"># 运行设置向导（可选）</span></code></pre>
-        </div>
-      </div>
-
-      <div>
-        <div class="sub-title" style="margin-top:0;">浏览器模式</div>
-        <div class="code-wrap">
-          <div class="code-hdr"><span>启动选项</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
-          <pre><code><span class="cm"># 默认：无头 Chromium</span>
-<span class="fn">browser-use</span> open https://example.com
-
-<span class="cm"># 显示浏览器窗口</span>
-<span class="fn">browser-use</span> --headed open https://example.com
-
-<span class="cm"># 使用真实 Chrome（含已有登录/Cookie）</span>
-<span class="fn">browser-use</span> --profile <span class="str">"Default"</span> open https://gmail.com
-
-<span class="cm"># 自动发现并连接正在运行的 Chrome</span>
-<span class="fn">browser-use</span> --connect open https://example.com
-
-<span class="cm"># 通过 CDP URL 连接现有浏览器</span>
-<span class="fn">browser-use</span> --cdp-url http://localhost:<span class="num">9222</span> open https://example.com</code></pre>
-        </div>
-      </div>
-    </div>
-
-    <div class="tabs" id="cli-tabs">
-      <button class="tab-btn active" onclick="switchTab('cli-tabs','nav')">导航</button>
-      <button class="tab-btn" onclick="switchTab('cli-tabs','inspect')">页面检查</button>
-      <button class="tab-btn" onclick="switchTab('cli-tabs','interact')">交互</button>
-      <button class="tab-btn" onclick="switchTab('cli-tabs','cookie')">Cookie</button>
-      <button class="tab-btn" onclick="switchTab('cli-tabs','wait')">等待</button>
-      <button class="tab-btn" onclick="switchTab('cli-tabs','get')">信息获取</button>
-      <button class="tab-btn" onclick="switchTab('cli-tabs','cloud')">云端 API</button>
-    </div>
-    <div class="code-wrap" style="border-top:none;border-radius:0 0 4px 4px;">
-      <div class="tab-panel active" id="cli-tabs-nav">
-        <table class="cli-table"><thead><tr><th>命令</th><th>说明</th></tr></thead><tbody>
-          <tr><td>open &lt;url&gt;</td><td>导航到 URL</td></tr>
-          <tr><td>back</td><td>后退</td></tr>
-          <tr><td>scroll down</td><td>向下滚动</td></tr>
-          <tr><td>scroll up</td><td>向上滚动</td></tr>
-          <tr><td>scroll down --amount 1000</td><td>按像素滚动</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="cli-tabs-inspect">
-        <table class="cli-table"><thead><tr><th>命令</th><th>说明</th></tr></thead><tbody>
-          <tr><td>state</td><td>获取 URL、标题和可点击元素</td></tr>
-          <tr><td>screenshot [path]</td><td>截图</td></tr>
-          <tr><td>screenshot --full path.png</td><td>全页截图</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="cli-tabs-interact">
-        <table class="cli-table"><thead><tr><th>命令</th><th>说明</th></tr></thead><tbody>
-          <tr><td>click &lt;index&gt;</td><td>按索引点击元素</td></tr>
-          <tr><td>click &lt;x&gt; &lt;y&gt;</td><td>按坐标点击</td></tr>
-          <tr><td>type "text"</td><td>向聚焦元素输入</td></tr>
-          <tr><td>input &lt;index&gt; "text"</td><td>点击元素后输入</td></tr>
-          <tr><td>keys "Enter"</td><td>发送键盘按键</td></tr>
-          <tr><td>keys "Control+a"</td><td>发送组合键</td></tr>
-          <tr><td>select &lt;index&gt; "value"</td><td>选择下拉选项</td></tr>
-          <tr><td>upload &lt;index&gt; &lt;path&gt;</td><td>上传文件</td></tr>
-          <tr><td>hover &lt;index&gt;</td><td>鼠标悬停</td></tr>
-          <tr><td>dblclick &lt;index&gt;</td><td>双击</td></tr>
-          <tr><td>rightclick &lt;index&gt;</td><td>右键点击</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="cli-tabs-cookie">
-        <table class="cli-table"><thead><tr><th>命令</th><th>说明</th></tr></thead><tbody>
-          <tr><td>cookies get</td><td>获取所有 Cookie</td></tr>
-          <tr><td>cookies set &lt;name&gt; &lt;value&gt;</td><td>设置 Cookie</td></tr>
-          <tr><td>cookies clear</td><td>清除所有 Cookie</td></tr>
-          <tr><td>cookies export &lt;file&gt;</td><td>导出为 JSON</td></tr>
-          <tr><td>cookies import &lt;file&gt;</td><td>从 JSON 导入</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="cli-tabs-wait">
-        <table class="cli-table"><thead><tr><th>命令</th><th>说明</th></tr></thead><tbody>
-          <tr><td>wait selector "css"</td><td>等待元素可见</td></tr>
-          <tr><td>wait text "Success"</td><td>等待文本出现</td></tr>
-          <tr><td>wait selector ".loading" --state hidden</td><td>等待元素消失</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="cli-tabs-get">
-        <table class="cli-table"><thead><tr><th>命令</th><th>说明</th></tr></thead><tbody>
-          <tr><td>get title</td><td>获取页面标题</td></tr>
-          <tr><td>get html</td><td>获取完整 HTML</td></tr>
-          <tr><td>get html --selector "h1"</td><td>获取指定元素 HTML</td></tr>
-          <tr><td>get text &lt;index&gt;</td><td>获取元素文本</td></tr>
-          <tr><td>get value &lt;index&gt;</td><td>获取输入框值</td></tr>
-          <tr><td>eval "js code"</td><td>执行 JavaScript</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="cli-tabs-cloud">
-        <pre><code><span class="cm"># 保存 API Key</span>
-<span class="fn">browser-use</span> cloud login sk-abc123...
-
-<span class="cm"># 创建云端浏览器并连接</span>
-<span class="fn">browser-use</span> cloud connect
-
-<span class="cm"># 创建任务</span>
-<span class="fn">browser-use</span> cloud v2 POST /tasks \
-  <span class="str">'{"task":"Search for AI news","url":"https://google.com"}'</span>
-
-<span class="cm"># 轮询任务完成</span>
-<span class="fn">browser-use</span> cloud v2 poll &lt;task-id&gt;
-
-<span class="cm"># Tunnel：将本地开发服务器暴露给云端浏览器</span>
-npm run dev &amp;                       <span class="cm"># localhost:3000</span>
-<span class="fn">browser-use</span> tunnel <span class="num">3000</span>             <span class="cm"># → https://abc.trycloudflare.com</span></code></pre>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- AGENT CONFIG -->
-<section id="agent-config">
-  <div class="container">
-    <div class="sec-label">agent configuration</div>
-    <h2 class="sec-title">Agent 配置参数</h2>
-    <p class="sec-desc">完整的 Agent 配置参考，精细控制自动化行为。</p>
-
-    <div class="tabs" id="ac-tabs">
-      <button class="tab-btn active" onclick="switchTab('ac-tabs','core')">核心设置</button>
-      <button class="tab-btn" onclick="switchTab('ac-tabs','vision')">视觉与处理</button>
-      <button class="tab-btn" onclick="switchTab('ac-tabs','behavior')">行为控制</button>
-      <button class="tab-btn" onclick="switchTab('ac-tabs','prompt')">系统提示</button>
-      <button class="tab-btn" onclick="switchTab('ac-tabs','files')">文件与数据</button>
-      <button class="tab-btn" onclick="switchTab('ac-tabs','perf')">性能与限制</button>
-    </div>
-    <div class="code-wrap" style="border-top:none;border-radius:0 0 4px 4px; overflow-x:auto;">
-      <div class="tab-panel active" id="ac-tabs-core">
-        <table class="param-table"><thead><tr><th>参数</th><th>类型</th><th>说明</th></tr></thead><tbody>
-          <tr><td>tools</td><td>ToolRegistry</td><td>Agent 可调用的工具注册表</td></tr>
-          <tr><td>skills / skill_ids</td><td>list[str]</td><td>要加载的技能 ID 列表，需要 BROWSER_USE_API_KEY</td></tr>
-          <tr><td>browser</td><td>Browser</td><td>浏览器对象，可指定浏览器设置</td></tr>
-          <tr><td>output_model_schema</td><td>type[BaseModel]</td><td>用于结构化输出验证的 Pydantic 模型类</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="ac-tabs-vision">
-        <table class="param-table"><thead><tr><th>参数</th><th>默认值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>use_vision</td><td>"auto"</td><td>"auto" 仅在请求时使用视觉；True 始终包含截图；False 禁用截图</td></tr>
-          <tr><td>vision_detail_level</td><td>'auto'</td><td>截图细节级别：'low' / 'high' / 'auto'</td></tr>
-          <tr><td>page_extraction_llm</td><td>主 LLM</td><td>用于页面内容提取的独立 LLM</td></tr>
-          <tr><td>fallback_llm</td><td>None</td><td>主 LLM 失败时的备用 LLM，触发条件：429/401/402/500-504 错误</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="ac-tabs-behavior">
-        <table class="param-table"><thead><tr><th>参数</th><th>默认值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>initial_actions</td><td>None</td><td>在主任务前运行的初始动作列表（不使用 LLM）</td></tr>
-          <tr><td>max_actions_per_step</td><td>4</td><td>每步最大动作数</td></tr>
-          <tr><td>max_failures</td><td>3</td><td>出错步骤的最大重试次数</td></tr>
-          <tr><td>use_thinking</td><td>True</td><td>是否使用内部思考字段进行推理</td></tr>
-          <tr><td>flash_mode</td><td>False</td><td>快速模式，跳过评估和思考过程</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="ac-tabs-prompt">
-        <table class="param-table"><thead><tr><th>参数</th><th>类型</th><th>说明</th></tr></thead><tbody>
-          <tr><td>override_system_message</td><td>str</td><td>完全替换默认系统提示</td></tr>
-          <tr><td>extend_system_message</td><td>str</td><td>在默认系统提示基础上添加自定义指令</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="ac-tabs-files">
-        <table class="param-table"><thead><tr><th>参数</th><th>类型</th><th>说明</th></tr></thead><tbody>
-          <tr><td>save_conversation_path</td><td>str</td><td>保存完整对话历史的路径</td></tr>
-          <tr><td>available_file_paths</td><td>list[str]</td><td>Agent 可访问的文件路径列表</td></tr>
-          <tr><td>sensitive_data</td><td>dict</td><td>需谨慎处理的敏感数据字典</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="ac-tabs-perf">
-        <table class="param-table"><thead><tr><th>参数</th><th>默认值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>max_history_items</td><td>None</td><td>LLM 内存中保留的最大步骤数，None 保留全部</td></tr>
-          <tr><td>llm_timeout</td><td>90</td><td>LLM 调用超时（秒）</td></tr>
-          <tr><td>step_timeout</td><td>120</td><td>每步超时（秒）</td></tr>
-          <tr><td>directly_open_url</td><td>True</td><td>检测到 URL 时直接打开</td></tr>
-          <tr><td>generate_gif</td><td>False</td><td>生成操作过程 GIF 动画</td></tr>
-          <tr><td>include_attributes</td><td>—</td><td>页面分析中包含的 HTML 属性列表</td></tr>
-        </tbody></table>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- BROWSER CONFIG -->
-<section id="browser-config">
-  <div class="container">
-    <div class="sec-label">browser configuration</div>
-    <h2 class="sec-title">浏览器配置参数</h2>
-    <p class="sec-desc">完整的浏览器配置参考，从显示模式到网络代理、视频录制全覆盖。</p>
-
-    <div class="tabs" id="bc-tabs">
-      <button class="tab-btn active" onclick="switchTab('bc-tabs','display')">显示与外观</button>
-      <button class="tab-btn" onclick="switchTab('bc-tabs','beh')">浏览器行为</button>
-      <button class="tab-btn" onclick="switchTab('bc-tabs','profile')">用户数据</button>
-      <button class="tab-btn" onclick="switchTab('bc-tabs','net')">网络与安全</button>
-      <button class="tab-btn" onclick="switchTab('bc-tabs','launch')">启动配置</button>
-      <button class="tab-btn" onclick="switchTab('bc-tabs','timing')">时间与性能</button>
-      <button class="tab-btn" onclick="switchTab('bc-tabs','dl')">下载与录制</button>
-      <button class="tab-btn" onclick="switchTab('bc-tabs','chrome')">系统 Chrome</button>
-    </div>
-    <div class="code-wrap" style="border-top:none;border-radius:0 0 4px 4px; overflow-x:auto;">
-      <div class="tab-panel active" id="bc-tabs-display">
-        <table class="param-table"><thead><tr><th>参数</th><th>默认值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>cdp_url</td><td>None</td><td>连接现有浏览器的 CDP URL，如 http://localhost:9222</td></tr>
-          <tr><td>headless</td><td>None</td><td>无头模式，自动检测显示可用性（True/False/None）</td></tr>
-          <tr><td>window_size</td><td>—</td><td>有头模式窗口大小，如 {'width': 1920, 'height': 1080}</td></tr>
-          <tr><td>viewport</td><td>—</td><td>内容区域大小，如 {'width': 1280, 'height': 720}</td></tr>
-          <tr><td>device_scale_factor</td><td>1.0</td><td>设备缩放比例（DPI），高分辨率截图设为 2.0 或 3.0</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="bc-tabs-beh">
-        <table class="param-table"><thead><tr><th>参数</th><th>默认值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>keep_alive</td><td>None</td><td>Agent 完成后保持浏览器运行</td></tr>
-          <tr><td>allowed_domains</td><td>—</td><td>限制导航到特定域名，支持通配符 *.example.com</td></tr>
-          <tr><td>prohibited_domains</td><td>—</td><td>阻止导航到特定域名</td></tr>
-          <tr><td>enable_default_extensions</td><td>True</td><td>加载自动化扩展（uBlock Origin、Cookie 处理器等）</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="bc-tabs-profile">
-        <table class="param-table"><thead><tr><th>参数</th><th>默认值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>user_data_dir</td><td>自动临时目录</td><td>浏览器配置文件数据目录；None 为隐身模式</td></tr>
-          <tr><td>profile_directory</td><td>'Default'</td><td>Chrome 配置文件子目录名</td></tr>
-          <tr><td>storage_state</td><td>—</td><td>浏览器存储状态（Cookie、localStorage），可为文件路径或字典</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="bc-tabs-net">
-        <table class="param-table"><thead><tr><th>参数</th><th>说明</th></tr></thead><tbody>
-          <tr><td>proxy</td><td>代理配置，使用 ProxySettings(server='http://host:8080', username='user', password='pass')</td></tr>
-          <tr><td>permissions</td><td>授予浏览器的权限，默认 ['clipboardReadWrite', 'notifications']</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="bc-tabs-launch">
-        <table class="param-table"><thead><tr><th>参数</th><th>说明</th></tr></thead><tbody>
-          <tr><td>executable_path</td><td>自定义浏览器可执行文件路径（macOS/Windows/Linux 各有不同路径）</td></tr>
-          <tr><td>channel</td><td>浏览器渠道：'chromium' / 'chrome' / 'chrome-beta' / 'msedge' 等</td></tr>
-          <tr><td>args</td><td>额外命令行参数，如 ['--disable-gpu']</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="bc-tabs-timing">
-        <table class="param-table"><thead><tr><th>参数</th><th>默认值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>minimum_wait_page_load_time</td><td>0.25</td><td>捕获页面状态前的最短等待时间（秒）</td></tr>
-          <tr><td>wait_for_network_idle_page_load_time</td><td>0.5</td><td>等待网络空闲的时间（秒）</td></tr>
-          <tr><td>wait_between_actions</td><td>0.5</td><td>Agent 动作之间的等待时间（秒）</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="bc-tabs-dl">
-        <table class="param-table"><thead><tr><th>参数</th><th>默认值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>accept_downloads</td><td>True</td><td>自动接受所有下载</td></tr>
-          <tr><td>downloads_path</td><td>—</td><td>下载文件目录</td></tr>
-          <tr><td>auto_download_pdfs</td><td>True</td><td>自动下载 PDF 而非在浏览器中查看</td></tr>
-          <tr><td>record_video_dir</td><td>—</td><td>视频录制目录（.mp4 格式），需 pip install "browser-use[video]"</td></tr>
-          <tr><td>record_video_framerate</td><td>30</td><td>视频帧率</td></tr>
-          <tr><td>record_har_path</td><td>—</td><td>保存网络追踪文件路径（.har 格式）</td></tr>
-          <tr><td>traces_dir</td><td>—</td><td>调试用完整 trace 文件目录</td></tr>
-        </tbody></table>
-      </div>
-      <div class="tab-panel" id="bc-tabs-chrome">
-        <pre><code><span class="kw">from</span> browser_use <span class="kw">import</span> Browser
-
-<span class="cm"># 自动选择第一个可用配置文件</span>
-browser = Browser.<span class="fn">from_system_chrome</span>()
-
-<span class="cm"># 或指定配置文件</span>
-browser = Browser.<span class="fn">from_system_chrome</span>(profile_directory=<span class="str">'Profile 1'</span>)
-
-<span class="cm"># 列出所有 Chrome 配置文件</span>
-profiles = Browser.<span class="fn">list_chrome_profiles</span>()
-<span class="kw">for</span> p <span class="kw">in</span> profiles:
-    <span class="fn">print</span>(<span class="str">f"</span>{p[<span class="str">'directory'</span>]}<span class="str">: </span>{p[<span class="str">'name'</span>]}<span class="str">"</span>)</code></pre>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- LOCAL DEV -->
-<section id="localdev">
-  <div class="container">
-    <div class="sec-label">local development</div>
-    <h2 class="sec-title">本地开发</h2>
-    <p class="sec-desc">克隆仓库、配置开发环境并运行示例。</p>
+    <p class="sec-desc">直接通过 CDP 控制浏览器。把安装提示词交给你的 Agent，或手动安装技能并验证连接。</p>
 
     <div class="grid-2">
       <div>
+        <div class="sub-title" style="margin-top:0;">安装与验证</div>
         <div class="code-wrap">
-          <div class="code-hdr"><span>环境搭建</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
-          <pre><code><span class="cm"># 克隆仓库</span>
-<span class="fn">git</span> clone https://github.com/browser-use/browser-use
-<span class="fn">cd</span> browser-use
+          <div class="code-hdr"><span>一步安装</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+          <pre><code><span class="fn">uv</span> tool install browser-use==<span class="num">1.0.12</span>
+<span class="fn">browser-use</span> skill install
+<span class="fn">browser-use</span> --doctor
 
-<span class="cm"># 使用 uv 安装（推荐）</span>
-<span class="fn">uv</span> sync --all-extras --dev
-
-<span class="cm"># 或使用 pip 直接安装最新版</span>
-<span class="fn">pip</span> install -U \
-  git+https://github.com/browser-use/browser-use.git@main</code></pre>
+<span class="cm"># 安装或连接失败时，按 --doctor 的输出处理</span></code></pre>
         </div>
-
+        <div class="sub-title">MCP</div>
         <div class="code-wrap">
-          <div class="code-hdr"><span>配置</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
-          <pre><code><span class="fn">cp</span> .env.example .env
-<span class="cm"># 设置日志级别</span>
-BROWSER_USE_LOGGING_LEVEL=<span class="str">debug</span></code></pre>
+          <div class="code-hdr"><span>作为 MCP 服务器运行</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+          <pre><code><span class="fn">browser-use</span> --mcp       <span class="cm"># 单个 browser_exec 工具</span>
+<span class="fn">browser-use</span> --cli-mcp   <span class="cm"># 同一个服务器</span></code></pre>
         </div>
       </div>
 
       <div>
+        <div class="sub-title" style="margin-top:0;">运行 Python</div>
         <div class="code-wrap">
-          <div class="code-hdr"><span>辅助脚本</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
-          <pre><code><span class="cm"># 完整安装脚本</span>
-./bin/setup.sh
-
-<span class="cm"># 运行所有预提交钩子（格式化、lint、类型检查）</span>
-./bin/lint.sh
-
-<span class="cm"># 运行 CI 核心测试套件</span>
-./bin/test.sh
-
-<span class="cm"># 运行示例</span>
-<span class="fn">uv</span> run examples/simple.py</code></pre>
+          <div class="code-hdr"><span>heredoc</span><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+          <pre><code><span class="fn">browser-use</span> &lt;&lt;<span class="str">'PY'</span>
+<span class="fn">print</span>(<span class="fn">page_info</span>())
+PY</code></pre>
         </div>
-
-        <div class="vibe-card-b" style="margin-top:0;">
-          <div class="card-num">// resources</div>
-          <ul class="check-list" style="margin-top:0;">
-            <li><a href="https://github.com/browser-use/browser-use" target="_blank" style="color:var(--muted);text-decoration:none;">GitHub: browser-use/browser-use</a></li>
-            <li><a href="https://docs.browser-use.com" target="_blank" style="color:var(--muted);text-decoration:none;">官方文档: docs.browser-use.com</a></li>
-            <li><a href="https://docs.browser-use.com/open-source/introduction" target="_blank" style="color:var(--muted);text-decoration:none;">开源文档: /open-source/introduction</a></li>
-            <li><a href="https://cloud.browser-use.com/new-api-key" target="_blank" style="color:var(--muted);text-decoration:none;">获取免费 API Key（5 次任务）</a></li>
+        <div class="vibe-card-b">
+          <div class="card-num">// cli 要点</div>
+          <ul class="check-list">
+            <li>辅助函数已预导入</li>
+            <li>首次命令会打开你自己的后台标签页</li>
+            <li>第一次导航使用 <span class="ic">new_tab(url)</span>，当前标签页在多次调用间保持</li>
+            <li><span class="ic">list_tabs()</span> 显示每个标签页的 owner</li>
+            <li>页面操作优先使用无障碍树，而不是截图</li>
+            <li>文件上传使用 <span class="ic">upload_file(selector, path)</span></li>
+            <li>验证码挑战使用 <span class="ic">solve_captcha()</span> 并等待</li>
+            <li>原始 CDP 通过 <span class="ic">cdp("Domain.method", ...)</span> 调用</li>
           </ul>
         </div>
       </div>
     </div>
+    <div class="note">更多内容：<a href="https://github.com/browser-use/browser-use/blob/main/skills/browser-use/SKILL.md" target="_blank" rel="noopener">Browser Use CLI 技能</a> · <a href="https://github.com/browser-use/browser-harness/tree/main/interaction-skills" target="_blank" rel="noopener">Browser Harness 交互技能</a></div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="container">
+    <div class="sec-label">faq</div>
+    <h2 class="sec-title">常见问题</h2>
+    <p class="sec-desc">关于产品选择、模型、免费使用、身份验证、验证码和生产部署。</p>
+
+    <details open>
+      <summary><b>我应该使用完全托管的 Cloud、CLI 还是 Python 库？</b></summary>
+      <div class="faq-body">
+        <ul>
+          <li><b>Cloud：</b>通过 API 发送任务，让 Browser Use 运行 Agent、浏览器和基础设施。</li>
+          <li><b>CLI：</b>让现有 Agent（Claude Code、Codex、Hermes、OpenClaw、Pi、Cursor 等）获得浏览器访问能力，可交互使用或放进脚本。</li>
+          <li><b>Python 库：</b>在你自己的应用中运行开源 Agent，支持自定义工具、结构化输出和自选模型。</li>
+        </ul>
+        CLI 和 Python 库都可以连接本地或云端浏览器。云端浏览器托管浏览器；完全托管的 API 还会运行 Agent。
+      </div>
+    </details>
+
+    <details>
+      <summary><b>使用哪个模型最好？</b></summary>
+      <div class="faq-body">默认是 Browser Use 网关上的 bu-4.0。bu-4.0-mini 是简单任务的高性价比选择，bu-4.0-pro 能力最强。早期模型仍然可用：bu-fast 是中等推理的 gpt-6-luna，bu-ultrafast 是同一模型在低推理和优先层上的版本，bu-smart 是更大的模型。使用自己的 OpenAI 密钥时，ChatOpenAI('gpt-6-luna') 会直接运行该模型。详见 <a href="https://docs.browser-use.com/cloud/agent/models" target="_blank" rel="noopener">模型文档</a>。</div>
+    </details>
+
+    <details>
+      <summary><b>可以免费使用吗？</b></summary>
+      <div class="faq-body">Python 库免费且采用 <a href="https://github.com/browser-use/browser-use/blob/main/LICENSE" target="_blank" rel="noopener">MIT 许可</a>。模型推理和托管浏览器是分开计费的：API 提供商（包括 ChatBrowserUse）和 Browser Use Cloud 都按用量收费。你也可以搭配本地模型使用 Browser('chromium')，例如通过 ChatOpenAI(model, base_url='http://localhost:11434/v1', api_key='ollama') 使用 Ollama。</div>
+    </details>
+
+    <details>
+      <summary><b>如何处理身份验证？</b></summary>
+      <div class="faq-body">
+        <ul>
+          <li><b>本地浏览器：</b>Browser('chrome') 驱动你正在打开的 Chrome；Browser('chrome', profile='Work') 使用配置文件副本；Browser('chromium', user_data_dir='~/bu-profile') 跨运行保留登录状态。</li>
+          <li><b>云端浏览器：</b>Browser(cloud_profile_id='work') 将登录状态保存在云端配置文件。</li>
+          <li><b>密码：</b>通过 sensitive_data 传入，模型用 type_secret(name) 输入，其值会在 cell 输出、检查点、工具结果、任务和结果中脱敏。</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary><b>如何解决验证码 (CAPTCHA)？</b></summary>
+      <div class="faq-body">Browser Use Cloud 提供隐身浏览器和代理，旨在减少机器人检测和验证码挑战。使用 Python 库时，Browser() 默认就是云端浏览器。云端浏览器还会自动解决验证码，Agent 使用 solve_captcha() 等待求解器，而不是点击挑战。Browser(captcha_solver=False) 可关闭求解器。结果取决于站点和挑战类型；没有任何浏览器配置能保证避免或解决所有验证码。</div>
+    </details>
+
+    <details>
+      <summary><b>网站封禁了浏览器 IP 怎么办？</b></summary>
+      <div class="faq-body">在 Browser Use 云端浏览器上，Agent 会获得 rotate_proxy()：同一个实时浏览器会获得新的出口 IP，标签页、Cookie 和登录状态保持不变。rotate_proxy('de') 还会将出口切换到德国。系统会告知 Agent 仅在页面本身因 IP 被封禁时使用，每个站点最多一次，绝不用于 API 速率限制或登录过程中。</div>
+    </details>
+
+    <details>
+      <summary><b>可以限制 Agent 访问哪些站点吗？</b></summary>
+      <div class="faq-body">使用 Browser(allowed_domains=['example.com', '*.example.org'])、Browser(prohibited_domains=['evil.com']) 或 Browser(block_ip_addresses=True)，适用于任何浏览器。这是面向对齐模型的护栏，不是沙箱：允许页面发往其他主机的请求不会被过滤。不可信任务请运行在容器或虚拟机中。</div>
+    </details>
+
+    <details>
+      <summary><b>如何投入生产环境？</b></summary>
+      <div class="faq-body">
+        <ul>
+          <li><b>保留你的 Agent 代码：</b>将 CLI 或 Python 库连接到云端浏览器，获得托管浏览器基础设施、隐身和配置文件能力。</li>
+          <li><b>连 Agent 也交给我们运行：</b>使用完全托管的 Cloud API 提交任务并获取结果。</li>
+          <li>你也可以在自己的基础设施上托管 Python 库和浏览器。</li>
+        </ul>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- ENTERPRISE -->
+<section id="enterprise">
+  <div class="container">
+    <div class="sec-label">enterprise</div>
+    <h2 class="sec-title">企业版 Browser Use</h2>
+    <p class="sec-desc">安全与合规、网络控制、Agent 控制、身份与访问、密钥、审计日志、部署与支持。</p>
+    <div class="grid-3">
+      <div class="vibe-card"><div class="card-title">安全与合规</div><div class="card-desc">SOC 2、HIPAA（含 BAA）、GDPR、零数据保留和欧盟数据驻留。</div></div>
+      <div class="vibe-card"><div class="card-title">网络控制</div><div class="card-desc">域名允许与阻止列表、网络策略、出口控制、自有代理、IP 允许列表和私有网络。</div></div>
+      <div class="vibe-card"><div class="card-title">Agent 控制</div><div class="card-desc">工具和操作限制、阻止下载与上传、敏感步骤人工批准。</div></div>
+      <div class="vibe-card"><div class="card-title">身份与访问</div><div class="card-desc">SAML 单点登录、SCIM 预配和基于角色的访问。</div></div>
+      <div class="vibe-card"><div class="card-title">密钥与审计</div><div class="card-desc">保险库集成和按域名限定的凭据；记录每次导航和操作，可导出到 SIEM。</div></div>
+      <div class="vibe-card"><div class="card-title">部署与支持</div><div class="card-desc">完全本地部署的浏览器、VPC 或自托管环境；SLA、专属支持和上手服务。</div></div>
+    </div>
+    <div class="note"><a href="https://browser-use.com/enterprise#talk-to-sales" target="_blank" rel="noopener">联系我们</a>，告诉我们你的团队需要什么。</div>
   </div>
 </section>
 
@@ -809,17 +571,12 @@ BROWSER_USE_LOGGING_LEVEL=<span class="str">debug</span></code></pre>
 <section style="border-top:1px solid var(--border); padding:80px 0;">
   <div class="container">
     <div class="cta-box">
-      <svg style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);opacity:0.04;pointer-events:none;" width="500" height="280" viewBox="0 0 500 280">
-        <circle cx="250" cy="140" r="55" fill="none" stroke="#888" stroke-width="1"/>
-        <circle cx="250" cy="140" r="105" fill="none" stroke="#888" stroke-width="0.7"/>
-        <circle cx="250" cy="140" r="155" fill="none" stroke="#888" stroke-width="0.5"/>
-      </svg>
-      <div class="cta-title">开始你的第一个 Agent</div>
-      <div class="cta-desc">开源 MIT 协议，连接任意 LLM，本地或自托管运行。</div>
+      <div class="cta-title">告诉电脑该做什么，它就会帮你完成。</div>
+      <div class="cta-desc">开源 MIT 协议，连接任意 LLM，本地或 Browser Use Cloud 运行。</div>
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-        <a href="https://github.com/browser-use/browser-use" target="_blank" class="btn btn-primary">★ Star on GitHub</a>
-        <a href="https://cloud.browser-use.com/new-api-key" target="_blank" class="btn btn-outline">获取免费 API Key →</a>
-        <a href="https://docs.browser-use.com/open-source/introduction" target="_blank" class="btn btn-outline">查看开源文档 ↗</a>
+        <a href="https://github.com/browser-use/browser-use" target="_blank" rel="noopener" class="btn btn-primary">Star on GitHub</a>
+        <a href="https://docs.browser-use.com" target="_blank" rel="noopener" class="btn btn-outline">文档</a>
+        <a href="https://cloud.browser-use.com/new-api-key" target="_blank" rel="noopener" class="btn btn-outline">获取 API 密钥</a>
       </div>
     </div>
   </div>
@@ -827,11 +584,11 @@ BROWSER_USE_LOGGING_LEVEL=<span class="str">debug</span></code></pre>
 
 <footer>
   <div class="container footer-inner">
-    <div class="footer-path">~/browser-use · MIT License · docs.browser-use.com/open-source/introduction</div>
+    <div class="footer-path">~/browser-use · MIT License · docs.browser-use.com</div>
     <div class="footer-links">
-      <a href="https://github.com/browser-use/browser-use" target="_blank">GitHub</a>
-      <a href="https://docs.browser-use.com" target="_blank">Docs</a>
-      <a href="https://x.com/intent/user?screen_name=browser_use" target="_blank">Twitter</a>
+      <a href="https://github.com/browser-use/browser-use" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://docs.browser-use.com" target="_blank" rel="noopener">Docs</a>
+      <a href="https://x.com/intent/user?screen_name=browser_use" target="_blank" rel="noopener">Twitter</a>
     </div>
   </div>
 </footer>
@@ -854,17 +611,19 @@ BROWSER_USE_LOGGING_LEVEL=<span class="str">debug</span></code></pre>
     resize(); init(); loop();
   })();
 
-  /* Tabs — namespaced by group id */
-  function switchTab(groupId, panelSuffix) {
-    const tabsEl = document.getElementById(groupId);
-    tabsEl.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    // activate the clicked button via event global
-    if(typeof event !== 'undefined' && event.target) event.target.classList.add('active');
-    // hide all panels belonging to this group
-    document.querySelectorAll('[id^="' + groupId + '-"]').forEach(p => p.classList.remove('active'));
-    const target = document.getElementById(groupId + '-' + panelSuffix);
-    if(target) target.classList.add('active');
-  }
+  /* Tabs */
+  document.querySelectorAll('.tabs').forEach(function(group){
+    var buttons = group.querySelectorAll('.tab-btn');
+    buttons.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        buttons.forEach(function(b){ b.classList.toggle('active', b === btn); });
+        var body = group.nextElementSibling;
+        body.querySelectorAll('.tab-panel').forEach(function(panel){
+          panel.classList.toggle('active', panel.id === group.id + '-' + btn.dataset.tab);
+        });
+      });
+    });
+  });
 </script>
 </body>
 </html>

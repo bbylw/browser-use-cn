@@ -1,661 +1,478 @@
-# Browser Use 开源文档
+# Browser Use
+
+Browser Use 是面向 AI Agent 的隐身浏览器基础设施。在 Stealth Bench V2 上以 90.5% 通过机器人墙，在 7 个云端浏览器中排名第一。
+
+开源的浏览器 Agent 部分：给它一个任务，模型就会在真实浏览器里用 Python 完成。一个持久 REPL、browser-harness 辅助函数和原始 Chrome DevTools Protocol (CDP)，运行在 Pydantic AI 上。可连接任意 LLM，在本地、自托管环境或 Browser Use Cloud 中运行，MIT 许可。
+
+```
+  ● 任务："预约最早的驾照考试"
+  │
+  ● 模型写入一个 cell          new_tab(url); bu.click(41); js(...)
+  │
+  ● REPL 在 Chrome (CDP) 上运行 → 结果返回模型
+  │
+  ✓ finish(result)
+```
+
+**模型、REPL 和 CDP。这就是整个 Agent。**
+
+---
 
 ## 目录
 
-- [简介](#简介)
-- [快速开始（人工使用）](#快速开始人工使用)
-- [编码 Agent 快速开始](#编码-agent-快速开始)
-- [支持的模型](#支持的模型)
-- [Browser Use CLI](#browser-use-cli)
-- [Agent 配置参数](#agent-配置参数)
-- [浏览器配置参数](#浏览器配置参数)
-- [本地开发](#本地开发)
+- [三种使用方式](#三种使用方式)
+- [快速开始](#快速开始)
+- [浏览器模式](#浏览器模式)
+- [模型与定价](#模型与定价)
+- [Agent 能力](#agent-能力)
+- [CLI 与 MCP](#cli-与-mcp)
+- [配置参考](#配置参考)
+- [从 0.x 迁移](#从-0x-迁移)
+- [常见问题](#常见问题)
+- [相关仓库](#相关仓库)
+- [引用](#引用)
 
 ---
 
-## 简介
+## 三种使用方式
 
-Browser Use 是一个 Python 库，用于 AI 浏览器自动化，GitHub 星标 79k+。可连接任意 LLM，在本地或自托管环境中运行。
-
-**主要特性：**
-- 连接任意 LLM（OpenAI、Anthropic、Gemini、Ollama 等）
-- 本地运行或自托管
-- 开源，完全可定制
-- 支持复杂多步骤浏览器任务
-
----
-
-## 快速开始（人工使用）
-
-### 1. 安装 Browser-Use
-
-创建并激活虚拟环境：
-
-```bash
-pip install uv
-uv venv --python 3.12
-```
-
-激活环境：
-
-```bash
-# macOS/Linux
-source .venv/bin/activate
-# Windows
-.venv\Scripts\activate
-```
-
-安装 browser-use 和 Chromium：
-
-```bash
-uv pip install browser-use
-uvx browser-use install
-```
-
-### 2. 选择 LLM
-
-创建 `.env` 文件并添加 API Key。
-
-推荐使用 ChatBrowserUse（针对浏览器自动化优化，精度最高、速度最快、Token 成本最低）。新用户可获得 5 次免费任务，在 [cloud.browser-use.com/new-api-key](https://cloud.browser-use.com/new-api-key) 获取 API Key。
-
-```bash
-touch .env
-```
-
-在 `.env` 文件中添加：
-
-```
-BROWSER_USE_API_KEY=   # 从 cloud.browser-use.com/new-api-key 获取，新用户有 5 次免费任务
-```
-
-### 3. 运行第一个 Agent
-
-```python
-from browser_use import Agent, ChatBrowserUse
-from dotenv import load_dotenv
-import asyncio
-
-load_dotenv()
-
-async def main():
-    llm = ChatBrowserUse()
-    task = "Find the number 1 post on Show HN"
-    agent = Agent(task=task, llm=llm)
-    await agent.run()
-
-if __name__ == "__main__":
-    asyncio.run(main())
-```
-
-### 4. 生产环境部署
-
-Sandbox 是在生产环境中运行 Browser-Use 的最简方式，处理 Agent、浏览器、持久化、认证、Cookie 和 LLM。使用 `@sandbox` 装饰器进行带认证的生产部署：
-
-```python
-import asyncio
-from browser_use import Browser, sandbox, ChatBrowserUse
-from browser_use.agent.service import Agent
-
-@sandbox(cloud_profile_id='your-profile-id')
-async def production_task(browser: Browser):
-    agent = Agent(
-        task="Your authenticated task",
-        browser=browser,
-        llm=ChatBrowserUse(),
-    )
-    await agent.run()
-
-if __name__ == "__main__":
-    asyncio.run(production_task())
-```
-
----
-
-## 编码 Agent 快速开始
-
-将以下内容粘贴到 **Claude Code**、**Cursor** 或 **Copilot** 中，即可获得完整的 SDK 参考：
-
-1. 从 [docs.browser-use.com/open-source/coding-agent-quickstart](https://docs.browser-use.com/open-source/coding-agent-quickstart) 复制全部内容（约 9k tokens）
-2. 粘贴到你的项目中
-3. 提示你的编码 Agent："Help me get started with Browser Use"
-
----
-
-## 支持的模型
-
-### ChatBrowserUse（推荐）
-
-针对浏览器自动化优化的内置模型，精度媲美顶级模型，速度快 3-5 倍：
-
-```python
-from browser_use import Agent, ChatBrowserUse
-
-# 默认模型（bu-latest）
-llm = ChatBrowserUse()
-
-# 高级模型
-llm = ChatBrowserUse(model='bu-2-0')
-
-agent = Agent(task="...", llm=llm)
-```
-
-所需环境变量：`BROWSER_USE_API_KEY`
-
-#### 可用模型
-
-- `bu-latest` 或 `bu-1-0`：默认模型
-- `bu-2-0`：最新高级模型，能力更强
-
-#### 定价
-
-**bu-1-0 / bu-latest（默认）**
-
-| Token 类型 | 每 1M tokens 价格 |
+| 方式 | 适用场景 |
 | --- | --- |
-| 输入 tokens | $0.20 |
-| 缓存 tokens | $0.02 |
-| 输出 tokens | $2.00 |
+| 完全托管的 Cloud | 通过 API 发送任务，由 Browser Use 运行 Agent、浏览器和基础设施。 |
+| CLI | 让现有 Agent（Claude Code、Codex、Hermes、OpenClaw、Pi、Cursor 等）获得浏览器访问能力，可交互使用或放进脚本。 |
+| Python 库 | 在你自己的应用中运行开源 Agent，支持自定义工具、结构化输出和自选模型。 |
 
-**bu-2-0（高级）**
+CLI 和 Python 库都可以连接本地或云端浏览器。云端浏览器托管浏览器；完全托管的 API 还会运行 Agent。
 
-| Token 类型 | 每 1M tokens 价格 |
-| --- | --- |
-| 输入 tokens | $0.60 |
-| 缓存 tokens | $0.06 |
-| 输出 tokens | $3.50 |
+---
 
-### Google Gemini
+## 快速开始
 
-```python
-from browser_use import Agent, ChatGoogle
-from dotenv import load_dotenv
+### Path 1：完全托管的 Cloud
 
-load_dotenv()  # 读取 GOOGLE_API_KEY
+使用托管 Agent、隐身浏览器，以及用于配置文件、录制和数据策略的基础设施来扩展浏览器自动化。
 
-llm = ChatGoogle(model='gemini-flash-latest')
-agent = Agent(task="Your task here", llm=llm)
+1. 打开 [Cloud Agent 快速开始](https://docs.browser-use.com/cloud/agent/quickstart)
+2. 创建 API 密钥
+3. 通过 API 提交任务并获取结果
+
+新注册的 Google、GitHub 或 Microsoft 用户可获得 **$1 云端额度**。
+
+### Path 2：CLI
+
+把下面这段提示词粘贴到 Claude Code、Codex、Hermes、OpenClaw 或你常用的 Agent 中：
+
+```text
+Install browser-use with `uv tool install browser-use==1.0.12`, run `browser-use skill install` to register the skill, and connect it to my browser. If setup or connection fails, run `browser-use --doctor` and follow its output and the error message.
 ```
 
-所需环境变量：`GOOGLE_API_KEY`（注意：`GEMINI_API_KEY` 已于 2025-05 弃用）
+也可以手动安装并验证：
 
-### OpenAI
-
-推荐使用 O3 模型以获得最佳精度：
-
-```python
-from browser_use import Agent, ChatOpenAI
-
-llm = ChatOpenAI(model="o3")
-agent = Agent(task="...", llm=llm)
+```bash
+uv tool install browser-use==1.0.12
+browser-use skill install
+browser-use --doctor
 ```
 
-所需环境变量：`OPENAI_API_KEY`
+改用 MCP 而不是 shell：`browser-use --mcp` 会把同样的 Python 作为单个 `browser_exec` 工具提供（`--cli-mcp` 是同一个服务器）。
 
-### Anthropic
+### Path 3：Python 库
 
-```python
-from browser_use import Agent, ChatAnthropic
+需要 Python 3.11 或更高版本。先在 [Browser Use Cloud](https://cloud.browser-use.com/new-api-key) 获取 API 密钥。
 
-llm = ChatAnthropic(model="claude-sonnet-4-0")
-agent = Agent(task="...", llm=llm)
+使用 uv：
+
+```bash
+uv init --python 3.12 my-agent && cd my-agent
+uv add 'browser-use==1.0.12'
+uv run browser-use login
 ```
 
-所需环境变量：`ANTHROPIC_API_KEY`
+或使用 pip：
 
-### Azure OpenAI
-
-```python
-from browser_use import Agent, ChatAzureOpenAI
-
-llm = ChatAzureOpenAI(model="o4-mini")
-agent = Agent(task="...", llm=llm)
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install 'browser-use==1.0.12'
+browser-use login
 ```
 
-所需环境变量：
-```
-AZURE_OPENAI_ENDPOINT=https://your-endpoint.openai.azure.com/
-AZURE_OPENAI_API_KEY=
-```
+也可以直接设置 `BROWSER_USE_API_KEY=bu_...`。在 notebook 中调用 `browser_use.login()`。
 
-对于需要 Responses API 的 GPT-5.1 Codex 模型（`gpt-5.1-codex`、`gpt-5.1-codex-mini` 等），Browser Use 会自动检测并使用 Responses API：
+> **锁定精确版本**（`==`，不要用 `>=`）。browser-use 迭代很快，发布可能破坏兼容性。升级时请先阅读发布说明。
 
-```python
-llm = ChatAzureOpenAI(
-    model="gpt-5.1-codex-mini",
-    api_version="2025-03-01-preview",
-)
-```
-
-### AWS Bedrock
-
-**通用 Bedrock 客户端（支持所有提供商）：**
+运行第一个 Agent：
 
 ```python
 from browser_use import Agent
-from browser_use.llm import ChatAWSBedrock
 
-llm = ChatAWSBedrock(
-    model="anthropic.claude-3-5-sonnet-20240620-v1:0",
-    aws_region="us-east-1",
+result = Agent('查找 browser-use 仓库的 Star 数量').run_sync()
+print(result.final_result())
+```
+
+异步代码中：
+
+```python
+from browser_use import Agent
+
+result = await Agent('查找 browser-use 仓库的 Star 数量').run()
+print(result.final_result())
+```
+
+默认配置：
+
+- 模型：Browser Use 网关上的 `bu-4.0`（BU 4.0）
+- 浏览器：Browser Use Cloud 浏览器，运行结束时停止
+- 一个密钥同时支付模型和云端浏览器，也可用于 CLI 和 MCP 服务器
+- 也可以使用 `.env` 文件
+
+登录行为：
+
+- 桌面环境会打开 Browser Use 登录，批准后继续
+- SSH 或无桌面 Linux 会打印链接和代码，可在任意设备批准
+- 登录会自动创建并保存密钥
+- 设置 `BROWSER_USE_AUTO_LOGIN=false` 可禁用自动登录
+- 服务器、CI、notebook、容器和管道输入会保留缺少密钥的错误
+
+云端浏览器默认将实时查看链接打印到 stderr。`Browser(live_view=True)` 自动打开，`Browser(live_view=False)` 隐藏。
+
+本地浏览器 + 自己的模型：
+
+```python
+from browser_use import Agent, Browser, ChatOpenAI
+
+agent = Agent(
+    '查找 browser-use 仓库的 Star 数量',
+    llm=ChatOpenAI('gpt-6-luna'),        # OPENAI_API_KEY；或 ChatOpenAI(model, base_url=...) 接入任意兼容服务器
+    browser=Browser('chromium'),         # 全新的本地 Chrome，使用独立的临时配置文件
 )
-agent = Agent(task="Your task here", llm=llm)
+print(agent.run_sync().final_result())
 ```
 
-所需环境变量：`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY`、`AWS_DEFAULT_REGION`
+---
 
-### Groq
+## 浏览器模式
+
+| 浏览器 | Agent 驱动的是什么 |
+| --- | --- |
+| `Browser()` | Browser Use Cloud 浏览器（默认） |
+| `Browser('chromium')` | 全新的本地 Chrome/Chromium/Edge，使用独立临时配置文件，结束后删除。没有显示环境时无头运行 |
+| `Browser('chrome')` | 你正在打开的 Chrome，带你的登录状态（需开启一次 `chrome://inspect/#remote-debugging`） |
+| `Browser('chrome', profile='Work')` | 基于 Chrome 配置文件 `Work` 临时副本启动的新 Chrome（关闭同步）；你的 Chrome 可以保持打开，Windows 除外 |
+
+常用选项：
 
 ```python
-from browser_use import Agent, ChatGroq
-
-llm = ChatGroq(model="meta-llama/llama-4-maverick-17b-128e-instruct")
-agent = Agent(task="Your task here", llm=llm)
+Browser('chromium', headless=True)                  # 强制无头
+Browser('chromium', executable_path='/path/to/chrome')
+Browser('chromium', user_data_dir='~/bu-profile')   # 跨运行保留配置
+Browser('chrome', profile='Work')                   # 复制指定 Chrome 配置文件
+Browser(cdp_url='https://<id>.cdp.browser-use.com') # 连接已有云端浏览器
+Browser(keep_alive=True)                            # 运行结束后保持浏览器
 ```
 
-所需环境变量：`GROQ_API_KEY`
+---
 
-### Ollama（本地）
+## 模型与定价
 
-1. 安装 Ollama：https://github.com/ollama/ollama
-2. 运行 `ollama serve`
-3. 安装模型：`ollama pull llama3.1:8b`
+默认模型是 Browser Use 网关上的 `bu-4.0`（BU 4.0）。
+
+| 模型 | 说明 |
+| --- | --- |
+| `bu-4.0` | 默认模型 |
+| `bu-4.0-mini` | 简单任务的高性价比选择 |
+| `bu-4.0-pro` | 能力最强 |
+| `bu-fast` | `gpt-6-luna`，中等推理 |
+| `bu-ultrafast` | 同一模型，低推理 + 优先层，速度最快 |
+| `bu-smart` | 更大的模型 |
+
+其他模型：
+
+- `ChatAnthropic`、`ChatGoogle`：内置
+- 任意 Pydantic AI 模型字符串，如 `llm='groq:llama-3.3-70b-versatile'`（需先 `pip install 'pydantic-ai-slim[groq]'`）
+- `ChatOpenAI('gpt-6-luna')`：使用自己的 OpenAI 密钥
+- 本地 Ollama：`ChatOpenAI(model, base_url='http://localhost:11434/v1', api_key='ollama')`
+
+模型与价格详见 [Cloud Agent 模型文档](https://docs.browser-use.com/cloud/agent/models)。
+
+---
+
+## Agent 能力
+
+### 类型化结果
 
 ```python
-from browser_use import Agent, ChatOllama
-
-llm = ChatOllama(model="llama3.1:8b")
+agent = Agent(task, output_model_schema=MyModel)
+result = agent.run_sync()
+print(result.structured_output)
 ```
 
-### Qwen（阿里云）
+### 上传
 
-仅推荐使用 `qwen-vl-max`：
+将文件放入 `Agent(task, workspace=...)`，并在任务中指明文件。Agent 会用 `upload_file(selector, path)` 将其设置到文件输入框，云端浏览器同样适用，且不限大小。
+
+### 下载
+
+浏览器下载的文件会进入 `agent.workspace/downloads`。云端在运行结束时复制；同名文件会追加 ` (1)`，绝不覆盖。`result.downloads` 列出本次运行的文件。
+
+### 密钥
 
 ```python
-from browser_use import Agent, ChatOpenAI
-from dotenv import load_dotenv
-import os
-
-load_dotenv()
-api_key = os.getenv('ALIBABA_CLOUD')
-base_url = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
-
-llm = ChatOpenAI(model='qwen-vl-max', api_key=api_key, base_url=base_url)
-agent = Agent(task="Your task here", llm=llm, use_vision=True)
+Agent(task, sensitive_data={'password': '...'})
+Agent(task, sensitive_data={'https://*.example.com': {'password': '...'}})
 ```
 
----
+模型通过 `type_secret('password')` 输入；值在 cell 输出、检查点、工具结果、任务和结果中会替换为 `<secret:password>`。
 
-## Browser Use CLI
+这不是沙箱：模型编写的 Python 可以读取该值，截图、对字段执行 `js()` 读取和云端实时查看都可能泄露它。`Browser('chromium')` 和 `Browser('chrome', profile=...)` 会在 127.0.0.1 上打开无认证的调试端口：共享机器上请使用容器或 Browser Use Cloud。
 
-快速、持久的命令行浏览器自动化工具。
-
-### 安装
-
-**一行安装（推荐）：**
-
-```bash
-# macOS / Linux
-curl -fsSL https://browser-use.com/cli/install.sh | bash
-
-# Windows（在 PowerShell 中运行）
-& "C:\Program Files\Git\bin\bash.exe" -c 'curl -fsSL https://browser-use.com/cli/install.sh | bash'
-```
-
-**安装技能插件（推荐）：**
-
-```bash
-npx skills add https://github.com/browser-use/browser-use --skill browser-use
-```
-
-**安装后验证：**
-
-```bash
-browser-use doctor   # 验证安装
-browser-use setup    # 运行设置向导（可选）
-```
-
-### 快速开始
-
-```bash
-# 打开网页（自动启动浏览器）
-browser-use open https://example.com
-
-# 查看可点击元素及其索引
-browser-use state
-
-# 点击指定索引的元素
-browser-use click 5
-
-# 向聚焦元素输入文字
-browser-use type "Hello World"
-
-# 填写指定输入框（点击 + 输入）
-browser-use input 3 "john@example.com"
-
-# 截图
-browser-use screenshot output.png
-
-# 关闭浏览器
-browser-use close
-```
-
-### 浏览器模式
-
-```bash
-# 默认：无头 Chromium
-browser-use open https://example.com
-
-# 显示浏览器窗口
-browser-use --headed open https://example.com
-
-# 使用真实 Chrome（含已有登录/Cookie）
-browser-use --profile "Default" open https://gmail.com
-
-# 使用指定 Chrome 配置文件
-browser-use --profile "Profile 1" open https://gmail.com
-
-# 自动发现并连接正在运行的 Chrome
-browser-use --connect open https://example.com
-
-# 通过 CDP URL 连接现有浏览器
-browser-use --cdp-url http://localhost:9222 open https://example.com
-```
-
-### 所有命令
-
-#### 导航
-
-| 命令 | 说明 |
-| --- | --- |
-| `open <url>` | 导航到 URL |
-| `back` | 后退 |
-| `scroll down` | 向下滚动 |
-| `scroll up` | 向上滚动 |
-| `scroll down --amount 1000` | 按像素滚动 |
-
-#### 页面检查
-
-| 命令 | 说明 |
-| --- | --- |
-| `state` | 获取 URL、标题和可点击元素 |
-| `screenshot [path]` | 截图 |
-| `screenshot --full path.png` | 全页截图 |
-
-#### 交互
-
-| 命令 | 说明 |
-| --- | --- |
-| `click <index>` | 按索引点击元素 |
-| `click <x> <y>` | 按坐标点击 |
-| `type "text"` | 向聚焦元素输入 |
-| `input <index> "text"` | 点击元素后输入 |
-| `keys "Enter"` | 发送键盘按键 |
-| `keys "Control+a"` | 发送组合键 |
-| `select <index> "value"` | 选择下拉选项 |
-| `upload <index> <path>` | 上传文件 |
-| `hover <index>` | 鼠标悬停 |
-| `dblclick <index>` | 双击 |
-| `rightclick <index>` | 右键点击 |
-
-#### Cookie
-
-| 命令 | 说明 |
-| --- | --- |
-| `cookies get` | 获取所有 Cookie |
-| `cookies set <name> <value>` | 设置 Cookie |
-| `cookies clear` | 清除所有 Cookie |
-| `cookies export <file>` | 导出为 JSON |
-| `cookies import <file>` | 从 JSON 导入 |
-
-#### 等待
-
-| 命令 | 说明 |
-| --- | --- |
-| `wait selector "css"` | 等待元素可见 |
-| `wait text "Success"` | 等待文本出现 |
-| `wait selector ".loading" --state hidden` | 等待元素消失 |
-
-#### 信息获取
-
-| 命令 | 说明 |
-| --- | --- |
-| `get title` | 获取页面标题 |
-| `get html` | 获取完整 HTML |
-| `get html --selector "h1"` | 获取指定元素 HTML |
-| `get text <index>` | 获取元素文本 |
-| `get value <index>` | 获取输入框值 |
-
-#### JavaScript
-
-| 命令 | 说明 |
-| --- | --- |
-| `eval "js code"` | 执行 JavaScript |
-
-### 云端 API
-
-```bash
-# 保存 API Key
-browser-use cloud login sk-abc123...
-
-# 创建云端浏览器并连接
-browser-use cloud connect
-
-# 列出浏览器
-browser-use cloud v2 GET /browsers
-
-# 创建任务
-browser-use cloud v2 POST /tasks '{"task":"Search for AI news","url":"https://google.com"}'
-
-# 轮询任务完成
-browser-use cloud v2 poll <task-id>
-
-# 移除 API Key
-browser-use cloud logout
-```
-
-### Tunnel（隧道）
-
-将本地开发服务器暴露给云端浏览器：
-
-```bash
-npm run dev &               # localhost:3000
-browser-use tunnel 3000     # → https://abc.trycloudflare.com
-browser-use cloud connect   # 创建云端浏览器
-browser-use open https://abc.trycloudflare.com
-```
-
-### 工作原理
-
-CLI 使用多会话守护进程架构：
-1. 第一个命令为该会话启动后台守护进程（浏览器保持打开）
-2. 后续命令通过 Unix socket（Windows 上为 TCP）通信
-3. 浏览器在命令之间持久存在，延迟约 50ms
-4. 每个 `--session` 都有独立的守护进程、socket 和 PID 文件，存储在 `~/.browser-use/`
-
----
-
-## Agent 配置参数
-
-完整的 Agent 配置参考。
-
-### 核心设置
-
-- `tools`：Agent 可调用的工具注册表
-- `skills`（或 `skill_ids`）：要加载的技能 ID 列表，需要 `BROWSER_USE_API_KEY`
-- `browser`：浏览器对象，可指定浏览器设置
-- `output_model_schema`：用于结构化输出验证的 Pydantic 模型类
-
-### 视觉与处理
-
-- `use_vision`（默认：`"auto"`）：视觉模式。`"auto"` 仅在请求时使用视觉，`True` 始终包含截图，`False` 禁用截图
-- `vision_detail_level`（默认：`'auto'`）：截图细节级别，`'low'`、`'high'` 或 `'auto'`
-- `page_extraction_llm`：用于页面内容提取的独立 LLM（默认：与主 LLM 相同）
-
-### 故障回退
-
-- `fallback_llm`：主 LLM 失败时使用的备用 LLM。触发条件：429、401、402、500/502/503/504 错误
-
-### 行为控制
-
-- `initial_actions`：在主任务前运行的初始动作列表（不使用 LLM）
-- `max_actions_per_step`（默认：`4`）：每步最大动作数
-- `max_failures`（默认：`3`）：出错步骤的最大重试次数
-- `use_thinking`（默认：`True`）：是否使用内部思考字段进行推理
-- `flash_mode`（默认：`False`）：快速模式，跳过评估和思考过程
-
-### 系统提示
-
-- `override_system_message`：完全替换默认系统提示
-- `extend_system_message`：在默认系统提示基础上添加自定义指令
-
-### 文件与数据
-
-- `save_conversation_path`：保存完整对话历史的路径
-- `available_file_paths`：Agent 可访问的文件路径列表
-- `sensitive_data`：需谨慎处理的敏感数据字典
-
-### 性能与限制
-
-- `max_history_items`：LLM 内存中保留的最大步骤数（None 表示保留全部）
-- `llm_timeout`（默认：`90`）：LLM 调用超时（秒）
-- `step_timeout`（默认：`120`）：每步超时（秒）
-- `directly_open_url`（默认：`True`）：检测到 URL 时直接打开
-
-### 视觉输出
-
-- `generate_gif`（默认：`False`）：生成操作过程 GIF
-- `include_attributes`：页面分析中包含的 HTML 属性列表
-
----
-
-## 浏览器配置参数
-
-完整的浏览器配置参考。
-
-### 核心设置
-
-- `cdp_url`：连接现有浏览器实例的 CDP URL（如 `"http://localhost:9222"`）
-
-### 显示与外观
-
-- `headless`（默认：`None`）：无头模式。自动检测显示可用性（`True`/`False`/`None`）
-- `window_size`：有头模式的浏览器窗口大小，如 `{'width': 1920, 'height': 1080}`
-- `viewport`：内容区域大小，如 `{'width': 1280, 'height': 720}`
-- `device_scale_factor`：设备缩放比例（DPI），高分辨率截图设为 `2.0` 或 `3.0`
-
-### 浏览器行为
-
-- `keep_alive`（默认：`None`）：Agent 完成后保持浏览器运行
-- `allowed_domains`：限制导航到特定域名，支持通配符 `*.example.com`
-- `prohibited_domains`：阻止导航到特定域名
-- `enable_default_extensions`（默认：`True`）：加载自动化扩展（uBlock Origin、Cookie 处理器等）
-
-### 用户数据与配置文件
-
-- `user_data_dir`（默认：自动生成临时目录）：浏览器配置文件数据目录。`None` 为隐身模式
-- `profile_directory`（默认：`'Default'`）：Chrome 配置文件子目录名
-- `storage_state`：浏览器存储状态（Cookie、localStorage），可为文件路径或字典
-
-### 网络与安全
-
-- `proxy`：代理配置，使用 `ProxySettings(server='http://host:8080', username='user', password='pass')`
-- `permissions`（默认：`['clipboardReadWrite', 'notifications']`）：授予浏览器的权限
-
-### 浏览器启动
-
-- `executable_path`：自定义浏览器可执行文件路径
-  - macOS: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`
-  - Windows: `C:\Program Files\Google\Chrome\Application\chrome.exe`
-  - Linux: `/usr/bin/google-chrome`
-- `channel`：浏览器渠道（`'chromium'`、`'chrome'`、`'chrome-beta'`、`'msedge'` 等）
-- `args`：浏览器额外命令行参数，如 `['--disable-gpu']`
-
-### 时间与性能
-
-- `minimum_wait_page_load_time`（默认：`0.25`）：捕获页面状态前的最短等待时间（秒）
-- `wait_for_network_idle_page_load_time`（默认：`0.5`）：等待网络空闲的时间（秒）
-- `wait_between_actions`（默认：`0.5`）：Agent 动作之间的等待时间（秒）
-
-### 下载与文件
-
-- `accept_downloads`（默认：`True`）：自动接受所有下载
-- `downloads_path`：下载文件目录
-- `auto_download_pdfs`（默认：`True`）：自动下载 PDF 而非在浏览器中查看
-
-### 录制与调试
-
-安装视频录制依赖：
-
-```bash
-pip install "browser-use[video]"
-```
-
-- `record_video_dir`：视频录制保存目录（.mp4 格式）
-- `record_video_framerate`（默认：`30`）：视频帧率
-- `record_har_path`：保存网络追踪文件路径（.har 格式）
-- `traces_dir`：调试用完整 trace 文件目录
-
-### 使用系统 Chrome
+### 域名限制
 
 ```python
-from browser_use import Browser
+Browser(allowed_domains=['example.com', '*.example.org'])
+Browser(prohibited_domains=['evil.com'])
+Browser(block_ip_addresses=True)
+```
 
-# 自动选择第一个可用配置文件
-browser = Browser.from_system_chrome()
+适用于所有浏览器模式。这是面向对齐模型的护栏，不是沙箱：允许页面发往其他主机的请求不会被过滤。不可信任务请运行在容器或虚拟机中。
 
-# 或指定配置文件
-browser = Browser.from_system_chrome(profile_directory='Profile 1')
+### 后续任务
 
-# 列出所有 Chrome 配置文件
-profiles = Browser.list_chrome_profiles()
-for p in profiles:
-    print(f"{p['directory']}: {p['name']}")
+```python
+agent.add_new_task('...')
+await agent.run()
+```
+
+使用 `Browser(keep_alive=True)` 在多次运行间保留同一页面。
+
+### 自定义工具
+
+```python
+from browser_use import Tools
+
+tools = Tools()
+
+@tools.action(description='描述这个工具的作用。')
+def custom_tool(param: str) -> str:
+    return f'结果: {param}'
+
+agent = Agent(task, tools=tools)
+```
+
+### Ultrafast
+
+`Agent(task, mode='ultrafast')` 基于无障碍树 ID 执行操作。在 `bu-fast` 和 `bu-ultrafast` 上为默认模式，`mode='default'` 可退出。
+
+### 高亮
+
+Agent 点击或输入的位置会显示 1 秒橙色框，由 Chrome DevTools 覆盖层绘制。不会写入页面，也绝不会出现在 Agent 自己的截图中。`Agent(task, highlight_actions=False)` 可关闭。
+
+### Judge
+
+每次运行（且执行过步骤）后，会向同一模型再发一次请求，根据任务评估运行结果。依据 trace，以及在 `use_vision=False` 未设置时依据最后几张截图和最终页面。结果包含：
+
+- `success`
+- `failure_reason`
+- `description`
+- `prompt_injection_detected`
+- `bot_block_or_captcha_detected`
+- `gotchas`：给下一个 Agent 的几条简短站点经验
+
+```python
+agent = Agent(task, judge_context='the answer is 42')
+agent = Agent(task, judge=False)   # 关闭
+```
+
+Judge 的 token 和费用计入 `result.usage` 与 `result.cost_usd`。
+
+### 遥测
+
+匿名使用统计。关闭方式：
+
+```bash
+ANONYMIZED_TELEMETRY=false
+browser-use telemetry disable
+```
+
+- `agent_event`：每次运行一个，包含模型、步骤、费用、耗时、辅助函数名称、访问过的 URL（不含查询字符串）、脱敏后的错误消息和结果、`key_source` 等
+- `library_auth`：获取密钥的每个步骤一个，包含 `stage`、`method`、`key_gate`、`key_reason`、`outcome`、`entry` 等
+- 绝不包含任务文本、输入文本、代码、密钥或其 ID、项目 ID、登录链接、状态或代码
+
+### 网页搜索
+
+```python
+Agent(task, web_search=True)
+```
+
+Agent 会获得 `search(query, num_results=None, category=None)`。按搜索次数计入你的 Browser Use 密钥，每笔费用都会加入 `result.cost_usd`。默认关闭；需要 Browser Use 密钥，且不能与 `allowed_domains` 同时使用。
+
+---
+
+## CLI 与 MCP
+
+CLI 让你现有的 Agent 直接获得浏览器访问能力：
+
+```bash
+uv tool install browser-use==1.0.12
+browser-use skill install
+browser-use --doctor
+```
+
+通过 heredoc 执行 Python：
+
+```bash
+browser-use <<'PY'
+print(page_info())
+PY
+```
+
+- 辅助函数已预导入
+- 首次命令会打开你自己的后台标签页
+- 第一次导航使用 `new_tab(url)`
+- 当前标签页在多次调用间保持
+- `list_tabs()` 显示每个标签页的 `owner`
+- 页面操作优先使用无障碍树，而不是截图
+- 文件上传使用 `upload_file(selector or backendNodeId, path)`
+- 验证码挑战使用 `solve_captcha()` 并等待
+- 原始 CDP 通过 `cdp("Domain.method", ...)` 调用
+
+MCP：
+
+```bash
+browser-use --mcp        # 单个 browser_exec 工具
+browser-use --cli-mcp    # 同一个服务器
+```
+
+更多内容：
+
+- [Browser Use CLI 技能](https://github.com/browser-use/browser-use/blob/main/skills/browser-use/SKILL.md)
+- [Browser Harness 交互技能](https://github.com/browser-use/browser-harness/tree/main/interaction-skills)
+
+---
+
+## 配置参考
+
+### Agent
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `task` | 必填 | 自然语言任务 |
+| `llm` | `ChatBrowserUse('bu-4.0')` | 使用的模型 |
+| `browser` | `Browser()` | 浏览器实例 |
+| `tools` | `None` | 自定义工具注册表 |
+| `output_model_schema` | `None` | 用于结构化输出的 Pydantic 模型 |
+| `sensitive_data` | `None` | 敏感数据，模型通过 `type_secret(name)` 输入 |
+| `extend_system_message` | `None` | 在默认系统提示后追加指令 |
+| `reasoning` | `'medium'` | `'low'` / `'medium'` / `'high'` |
+| `mode` | `None` | `'ultrafast'` 使用无障碍树 ID；`'default'` 退出 |
+| `workspace` | `None` | 上传与下载文件的工作目录 |
+| `web_search` | `False` | 启用 `search()`，需要 Browser Use 密钥 |
+| `max_context_chars` | 自动 | 超过上下文阈值后压缩历史 |
+| `highlight_actions` | `True` | 显示操作高亮 |
+| `judge` | `True` | 运行后由同一模型评估 |
+| `judge_context` | `None` | Judge 的判定标准或预期答案 |
+
+### Browser
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `kind` | `'cloud'` | `'cloud'`、`'chromium'` 或 `'chrome'` |
+| `profile` | `None` | 复制指定 Chrome 配置文件（仅 `'chrome'`） |
+| `headless` | 自动 | 无显示环境时无头运行 |
+| `user_data_dir` | 临时目录 | 跨运行保留的配置目录（仅 `'chromium'`） |
+| `executable_path` | 自动 | 自定义浏览器可执行文件路径 |
+| `cdp_url` | `None` | 连接已有浏览器的 CDP URL |
+| `keep_alive` | `False` | 运行结束后保持浏览器 |
+| `cloud_profile_id` | `None` | 云端配置文件（仅 `'cloud'`） |
+| `cloud_proxy_country_code` | `'us'` | 云端代理国家代码，两位字母 |
+| `cloud_timeout` | `None` | 云端浏览器超时（1—240 分钟） |
+| `live_view` | `None` | `True` 自动打开实时查看，`False` 隐藏 |
+| `captcha_solver` | `True` | 云端自动解决验证码 |
+| `allowed_domains` | `None` | 允许访问的域名，支持通配符 |
+| `prohibited_domains` | `None` | 禁止访问的域名 |
+| `block_ip_addresses` | `False` | 阻止 IP 地址 |
+
+---
+
+## 从 0.x 迁移
+
+browser-use 1.0 是重要版本更新：
+
+- Agent 在持久 REPL 中针对原始 CDP 编写 Python
+- 底层使用 Pydantic AI
+- 部分 0.x 参数已移除或改名
+- 请精确锁定版本，并按发布说明有意升级
+
+完整迁移说明见 [MIGRATING.md](https://github.com/browser-use/browser-use/blob/main/MIGRATING.md)。
+
+---
+
+## 常见问题
+
+### 应该使用 Cloud、CLI 还是 Python 库？
+
+- **Cloud：** 通过 API 发送任务，让 Browser Use 运行 Agent、浏览器和基础设施
+- **CLI：** 让现有 Agent 获得浏览器访问能力，可交互或放进脚本
+- **Python 库：** 在自己的应用中运行开源 Agent，支持自定义工具、结构化输出和自选模型
+
+### 使用哪个模型最好？
+
+默认 `bu-4.0`。`bu-4.0-mini` 适合简单任务，`bu-4.0-pro` 能力最强。早期模型 `bu-fast`、`bu-ultrafast`、`bu-smart` 仍然可用。
+
+### 可以免费使用吗？
+
+Python 库免费且采用 MIT 许可。模型推理和托管浏览器按用量收费。也可以搭配本地模型使用 `Browser('chromium')`。
+
+### 如何处理身份验证？
+
+- 本地浏览器：`Browser('chrome')` 使用你打开的 Chrome；`Browser('chrome', profile='Work')` 使用配置文件副本；`Browser('chromium', user_data_dir='~/bu-profile')` 跨运行保留登录
+- 云端浏览器：`Browser(cloud_profile_id='work')` 使用云端配置文件
+- 密码：通过 `sensitive_data` 传入，模型用 `type_secret(name)` 输入
+
+### 如何解决验证码？
+
+Browser Use Cloud 提供隐身浏览器和代理，并自动解决验证码。Agent 使用 `solve_captcha()` 等待求解器。`Browser(captcha_solver=False)` 可关闭。
+
+### 网站封禁了浏览器 IP 怎么办？
+
+云端浏览器提供 `rotate_proxy()`：同一浏览器获得新的出口 IP，标签页、Cookie 和登录状态保持不变。`rotate_proxy('de')` 可将出口切换到德国。
+
+### 可以限制 Agent 访问哪些站点吗？
+
+使用 `Browser(allowed_domains=[...])`、`Browser(prohibited_domains=[...])` 或 `Browser(block_ip_addresses=True)`。这是护栏，不是沙箱；不可信任务请运行在容器或虚拟机中。
+
+### 如何投入生产环境？
+
+- 保留 Agent 代码：将 CLI 或 Python 库连接到云端浏览器
+- 连 Agent 也托管：使用完全托管的 Cloud API
+- 也可以在自己的基础设施上托管 Python 库和浏览器
+
+---
+
+## 相关仓库
+
+| 仓库 | 用途 |
+| --- | --- |
+| [Browser Use Pi](https://github.com/browser-use/browser-use-pi) | 运行基于 Pi 构建的 TypeScript 浏览器 Agent。 |
+| [Cloud SDK](https://github.com/browser-use/sdk) | 将 Browser Use Cloud 集成到你的应用中。 |
+| [Video Use](https://github.com/browser-use/video-use) | 用你的编码 Agent 编辑视频。 |
+| [macOS Harness](https://github.com/browser-use/macos-harness) | 让 Agent 控制 Mac 应用、浏览器和文件。 |
+| [Benchmark](https://github.com/browser-use/benchmark) | 探索浏览器任务并比较 Agent 表现。 |
+
+---
+
+## 引用
+
+```bibtex
+@software{browser_use2024,
+  author = {Müller, Magnus and Žunič, Gregor},
+  title = {Browser Use: Enable AI to control your browser},
+  year = {2024},
+  publisher = {GitHub},
+  url = {https://github.com/browser-use/browser-use}
+}
 ```
 
 ---
 
-## 本地开发
-
-### 环境搭建
-
-```bash
-git clone https://github.com/browser-use/browser-use
-cd browser-use
-uv sync --all-extras --dev
-# 或使用 pip
-pip install -U git+https://github.com/browser-use/browser-use.git@main
-```
-
-### 配置
-
-```bash
-cp .env.example .env
-# 设置日志级别：BROWSER_USE_LOGGING_LEVEL=debug
-```
-
-### 辅助脚本
-
-```bash
-./bin/setup.sh   # 完整安装脚本
-./bin/lint.sh    # 运行所有预提交钩子（格式化、lint、类型检查）
-./bin/test.sh    # 运行 CI 核心测试套件
-```
-
-### 运行示例
-
-```bash
-uv run examples/simple.py
-```
-
----
-
-## 相关资源
-
-- **GitHub**: [browser-use/browser-use](https://github.com/browser-use/browser-use)
-- **官方文档**: [docs.browser-use.com](https://docs.browser-use.com)
-- **云控制台**: [cloud.browser-use.com](https://cloud.browser-use.com)
-
----
-
-**文档版本**: 2026 年 3 月  
-**来源**: [docs.browser-use.com/open-source/introduction](https://docs.browser-use.com/open-source/introduction)
+**文档版本**：2026 年 12 月
+**来源**：[github.com/browser-use/browser-use](https://github.com/browser-use/browser-use)
