@@ -308,28 +308,25 @@ kbd {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  gap: 0.55rem;
+  font-family: var(--font-sans);
+  font-size: 1.02rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  transition: opacity 0.16s ease;
+}
+
+.brand:hover {
+  opacity: 0.78;
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: var(--card);
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--fg);
-}
-
-.brand:hover .brand-mark {
-  background: var(--card-hover);
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  background-color: var(--fg);
+  -webkit-mask: url("/browser-use-mark.svg") center / contain no-repeat;
+  mask: url("/browser-use-mark.svg") center / contain no-repeat;
 }
 
 .nav-links {
